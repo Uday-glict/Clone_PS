@@ -1,0 +1,11 @@
+CREATE TABLE IF NOT EXISTS items (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL
+);
+
+CREATE OR REPLACE FUNCTION items_insert(name TEXT)
+RETURNS SETOF items AS $$
+BEGIN
+  RETURN QUERY INSERT INTO items(name) VALUES(name) RETURNING *;
+END;
+$$ LANGUAGE plpgsql;

@@ -1,0 +1,8 @@
+node_modules
+package.zip
+.env
+uploads/*
+
+# Generated build and local smoke-test output
+dist/
+.smoke/

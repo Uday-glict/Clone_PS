@@ -1,0 +1,548 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Definition of the design system. All colors, gradients, fonts, etc should be defined here. 
+All colors MUST be HSL.
+*/
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 220 28% 7%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 220 28% 7%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 220 28% 7%;
+
+    --primary: 209 100% 52%;
+    --primary-foreground: 210 40% 98%;
+
+    --secondary: 220 14% 96%;
+    --secondary-foreground: 220 28% 7%;
+
+    --muted: 220 14% 96%;
+    --muted-foreground: 220 9% 46%;
+
+    --accent: 209 100% 52%;
+    --accent-foreground: 210 40% 98%;
+
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 210 40% 98%;
+
+    --border: 220 13% 91%;
+    --input: 220 13% 91%;
+    --ring: 209 100% 52%;
+
+    --success: 174 60% 51%;
+    --warning: 38 92% 50%;
+
+    --radius: 1rem;
+
+    --glass-bg: 220 28% 7% / 0.05;
+    --glass-border: 220 28% 7% / 0.1;
+  }
+
+  .dark {
+    --background: 220 28% 7%;
+    --foreground: 210 40% 98%;
+
+    --card: 220 28% 9%;
+    --card-foreground: 210 40% 98%;
+
+    --popover: 220 28% 9%;
+    --popover-foreground: 210 40% 98%;
+
+    --primary: 209 100% 52%;
+    --primary-foreground: 210 40% 98%;
+
+    --secondary: 220 28% 12%;
+    --secondary-foreground: 210 40% 98%;
+
+    --muted: 220 28% 12%;
+    --muted-foreground: 215 20.2% 65.1%;
+
+    --accent: 209 100% 52%;
+    --accent-foreground: 210 40% 98%;
+
+    --destructive: 0 84% 70%;
+    --destructive-foreground: 210 40% 98%;
+
+    --border: 220 28% 15%;
+    --input: 220 28% 15%;
+    --ring: 209 100% 52%;
+
+    --success: 174 60% 51%;
+    --warning: 38 92% 50%;
+
+    --radius: 1rem;
+
+    --glass-bg: 210 40% 98% / 0.03;
+    --glass-border: 210 40% 98% / 0.08;
+  }
+}
+
+@layer base {
+  :root {
+    --db-bg: #0c0c14;
+    --db-surface: #13131e;
+    --db-surface2: #1a1a28;
+    --db-surface3: #21212f;
+    --db-border: #252535;
+    --db-border2: #2e2e45;
+    --db-text: #eaeaf5;
+    --db-text2: #8888a8;
+    --db-text3: #585878;
+    --db-accent: #5eead4;
+    --db-accent2: #2dd4bf;
+    --db-blue: #60a5fa;
+    --db-purple: #a78bfa;
+    --db-yellow: #fbbf24;
+    --db-red: #f87171;
+    --db-green: #34d399;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground font-inter antialiased;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-semibold;
+  }
+}
+
+@layer utilities {
+  .glass-panel {
+    background: hsl(var(--glass-bg));
+    border: 1px solid hsl(var(--glass-border));
+    backdrop-filter: blur(12px);
+  }
+
+  .font-mono {
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* DocBase Scrollbar */
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: var(--db-border);
+    border-radius: 10px;
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: var(--db-text3);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * pdf.js text layer
+ *
+ * The PdfViewer renders each page to a <canvas> and overlays a text layer so
+ * the text stays selectable/searchable. pdf.js positions every span with inline
+ * `left`/`top`/`font-size` (where font-size is calc(var(--scale-factor) * Npx)),
+ * which only works if the spans are absolutely positioned. Without these rules
+ * every span stacks in normal flow at the page's top-left and paints over the
+ * rendered page. Mirrors the essentials of pdfjs-dist/web/pdf_viewer.css.
+ * ------------------------------------------------------------------------- */
+.textLayer {
+  position: absolute;
+  text-align: initial;
+  inset: 0;
+  overflow: clip;
+  opacity: 1;
+  line-height: 1;
+  transform-origin: 0 0;
+  forced-color-adjust: none;
+  caret-color: CanvasText;
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+}
+
+.textLayer :is(span, br) {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+}
+
+.textLayer > :not(.markedContent),
+.textLayer .markedContent span:not(.markedContent) {
+  z-index: 1;
+}
+
+.textLayer span.markedContent {
+  top: 0;
+  height: 0;
+}
+
+.textLayer span[role='img'] {
+  user-select: none;
+  cursor: default;
+}
+
+/* Keep the selection highlight visible against the rendered page. */
+.textLayer ::selection {
+  background: rgba(45, 212, 191, 0.35);
+}
+
+/* Radix publishes the height it measured for a menu, so every dropdown (tree
+   actions, workspace menus, row actions, submenus) scrolls within the viewport
+   instead of running off the bottom of the screen. */
+[role="menu"] {
+  max-height: var(--radix-dropdown-menu-content-available-height, min(70vh, 560px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* ---------------------------------------------------------------------------
+ * Imported PDF: editable sidecar fidelity
+ *
+ * The exact PDF is the source of truth for how a page looks. These two rules
+ * keep the *editable* article honest about the same document: page boundaries
+ * stay visible instead of pages being silently glued together, and imported
+ * pictures keep the original picture-to-page proportion instead of every
+ * diagram being stretched to the full column width.
+ * ------------------------------------------------------------------------- */
+
+.pdf-page-break {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 2.5rem 0;
+  user-select: none;
+}
+
+.pdf-page-break::before,
+.pdf-page-break::after {
+  content: '';
+  flex: 1 1 auto;
+  border-top: 1px dashed var(--db-border2);
+}
+
+.pdf-page-break-label {
+  flex: 0 0 auto;
+  color: var(--db-text3);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* width="N%" comes from the extractor (percent of the source page). The class
+   is dropped when the article round-trips through the editor, so the attribute
+   is the reliable selector. */
+img.pdf-import-image,
+img[width$='%'] {
+  height: auto;
+  max-width: 100%;
+}
+
+/* ---------------------------------------------------------------------------
+ * Reader View (docs360-style light shell)
+ *
+ * Scoped strictly to the Reader View wrapper. The Knowledge Hub's global
+ * `--db-*` palette stays dark; only descendants of `.db-reader` see the light
+ * tokens, so the editor/workspace UI is untouched. `.db-theme.db-reader` is
+ * two classes because PathSmartDocBase injects its `.db-theme` palette into a
+ * runtime <style> tag, which would otherwise win the cascade.
+ * ------------------------------------------------------------------------- */
+
+.db-theme.db-reader {
+  --db-bg: #ffffff;
+  --db-surface: #ffffff;
+  --db-surface2: #f5f7fb;
+  --db-surface3: #eef2f7;
+  --db-border: #e3e8ef;
+  --db-border2: #cbd5e1;
+  --db-text: #0f172a;
+  --db-text2: #475569;
+  --db-text3: #94a3b8;
+  /* #5eead4 is unreadable on white; the reader keeps the same teal family. */
+  --db-accent: #0f766e;
+  --db-accent2: #0d9488;
+  --db-blue: #2563eb;
+  --db-purple: #7c3aed;
+  --db-yellow: #b45309;
+  --db-red: #dc2626;
+  --db-green: #059669;
+  background-color: var(--db-bg);
+  color: var(--db-text);
+}
+
+.db-reader .db-reader-body {
+  color: #334155;
+  font-size: 16px;
+  line-height: 1.7;
+}
+
+.db-reader .db-reader-body h1,
+.db-reader .db-reader-body h2,
+.db-reader .db-reader-body h3,
+.db-reader .db-reader-body h4 {
+  font-family: 'Sora', sans-serif;
+  color: #0f172a;
+  line-height: 1.3;
+  scroll-margin-top: 1.5rem;
+}
+
+.db-reader .db-reader-body h2 {
+  margin-top: 2.25rem;
+  margin-bottom: 0.75rem;
+  font-size: 1.5rem;
+}
+
+.db-reader .db-reader-body h3 {
+  margin-top: 1.75rem;
+  margin-bottom: 0.5rem;
+  font-size: 1.2rem;
+}
+
+.db-reader .db-reader-body a {
+  color: var(--db-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.db-reader .db-reader-body img {
+  border-radius: 8px;
+  border: 1px solid var(--db-border);
+}
+
+.db-reader .db-reader-body table {
+  font-size: 0.9em;
+}
+
+/* ---------------------------------------------------------------------------
+ * No horizontal scrolling in document bodies
+ *
+ * A PDF import carries wide tables, long URLs and unbroken identifiers. They
+ * used to widen the article column and push a horizontal scrollbar onto the
+ * whole view. Every raw-HTML surface (editor preview, Reader text mode) now
+ * fits the column instead: fixed-layout tables, wrapped code and capped media.
+ * Block-rendered bodies already get this from doc-body.css.
+ * ------------------------------------------------------------------------- */
+.prose-document,
+.tiptap-docbase,
+.db-reader .db-reader-body {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.prose-document table,
+.db-reader .db-reader-body table {
+  width: 100%;
+  max-width: 100%;
+  /* Fixed layout made imported TOC rows split 50/50, leaving a huge empty
+     number column. Auto layout lets short section numbers stay narrow while
+     titles and page references use the remaining width. */
+  table-layout: auto;
+}
+
+.prose-document table td:first-child,
+.prose-document table th:first-child,
+.db-reader .db-reader-body table td:first-child,
+.db-reader .db-reader-body table th:first-child {
+  white-space: nowrap;
+}
+
+.prose-document th,
+.prose-document td,
+.db-reader .db-reader-body th,
+.db-reader .db-reader-body td {
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
+.prose-document pre,
+.db-reader .db-reader-body pre {
+  max-width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.prose-document img,
+.db-reader .db-reader-body img {
+  max-width: 100%;
+  height: auto;
+}
+
+.db-reader .db-reader-body pre {
+  background: #f1f5f9;
+  color: #0f172a;
+  border: 1px solid var(--db-border);
+  border-radius: 8px;
+}
+
+.db-reader .db-reader-body :not(pre) > code {
+  background: #f1f5f9;
+  color: #0f172a;
+  border-radius: 4px;
+  padding: 0.1em 0.35em;
+  font-size: 0.9em;
+}
+
+/* Page separators in imported articles stay visible but quiet on white. */
+.db-reader .pdf-page-break-label {
+  color: var(--db-text3);
+}
+
+/* --- Reader typography -----------------------------------------------------
+ * One predictable rhythm for every published article, whether it renders from
+ * stored HTML or canonical blocks. Scoped to the reader so the editor and the
+ * dark workspace shell are untouched.
+ * ------------------------------------------------------------------------- */
+.db-reader .db-reader-body > :first-child {
+  margin-top: 0;
+}
+
+.db-reader .db-reader-body p {
+  margin: 0 0 1.15em;
+}
+
+.db-reader .db-reader-body h1 {
+  margin: 0 0 0.75rem;
+  font-size: 2rem;
+}
+
+.db-reader .db-reader-body h4 {
+  margin: 1.5rem 0 0.5rem;
+  font-size: 1.05rem;
+}
+
+.db-reader .db-reader-body h5,
+.db-reader .db-reader-body h6 {
+  margin: 1.25rem 0 0.4rem;
+  font-size: 0.95rem;
+}
+
+.db-reader .db-reader-body ul,
+.db-reader .db-reader-body ol {
+  margin: 0 0 1.15em 1.4rem;
+  padding-left: 0.35rem;
+}
+
+.db-reader .db-reader-body li {
+  margin: 0.3em 0;
+}
+
+.db-reader .db-reader-body li > ul,
+.db-reader .db-reader-body li > ol {
+  margin-bottom: 0;
+}
+
+.db-reader .db-reader-body blockquote {
+  margin: 1.5rem 0;
+  padding: 0.8rem 1rem;
+  border-left: 3px solid var(--db-accent);
+  border-radius: 0 8px 8px 0;
+  background: var(--db-surface2);
+  color: var(--db-text2);
+}
+
+.db-reader .db-reader-body hr {
+  margin: 2rem 0;
+  border: 0;
+  border-top: 1px solid var(--db-border);
+}
+
+.db-reader .db-reader-body table {
+  margin: 1.25rem 0;
+  border-collapse: collapse;
+}
+
+.db-reader .db-reader-body th,
+.db-reader .db-reader-body td {
+  border: 1px solid var(--db-border);
+  padding: 0.5rem 0.75rem;
+  vertical-align: top;
+  text-align: left;
+}
+
+.db-reader .db-reader-body th {
+  background: var(--db-surface2);
+  color: var(--db-text);
+  font-weight: 600;
+}
+
+.db-reader .db-reader-body figure {
+  margin: 1.5rem 0;
+}
+
+.db-reader .db-reader-body figcaption {
+  margin-top: 0.5rem;
+  color: var(--db-text3);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.db-reader .db-reader-body p:empty {
+  display: none;
+}
+
+/* --- Heading anchors -------------------------------------------------------
+ * Every stored heading gets a copy-link affordance injected by the reader.
+ * The extra top margin keeps deep links clear of the sticky shell.
+ * ------------------------------------------------------------------------- */
+.db-reader .db-reader-body h1,
+.db-reader .db-reader-body h2,
+.db-reader .db-reader-body h3,
+.db-reader .db-reader-body h4 {
+  scroll-margin-top: 5.5rem;
+}
+
+.db-reader .db-reader-body .reader-anchor {
+  margin-left: 0.5rem;
+  color: var(--db-text3);
+  font-size: 0.8em;
+  font-weight: 400;
+  text-decoration: none;
+  opacity: 0;
+  transition: opacity 0.15s ease, color 0.15s ease;
+}
+
+.db-reader .db-reader-body h1:hover .reader-anchor,
+.db-reader .db-reader-body h2:hover .reader-anchor,
+.db-reader .db-reader-body h3:hover .reader-anchor,
+.db-reader .db-reader-body h4:hover .reader-anchor,
+.db-reader .db-reader-body .reader-anchor:focus {
+  opacity: 1;
+}
+
+.db-reader .db-reader-body .reader-anchor:hover {
+  color: var(--db-accent);
+}
+
+/* Inline images open the image viewer. */
+.db-reader .db-reader-body img {
+  cursor: zoom-in;
+}
+
+/* Published Variables/Snippets are display atoms in the editor. Their
+ * persisted representation remains the data-placeholder attribute. */
+.shared-reference-token {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0 0.25rem;
+  border-radius: 0.25rem;
+  background: color-mix(in srgb, var(--db-accent) 14%, transparent);
+  color: var(--db-text);
+  white-space: pre-wrap;
+  vertical-align: baseline;
+}

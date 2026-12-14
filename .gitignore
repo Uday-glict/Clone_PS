@@ -1,0 +1,42 @@
+node_modules/
+*.log
+*.log.*
+*.err
+.env
+.env.*
+!.env.example
+.playwright-mcp/
+.freebuff/
+.cloud-attachments/
+/New CLone/screenshots/
+/New CLone/phase7a/
+/New CLone/PathSmartAI/
+Thumbs.db
+.DS_Store
+.superpowers/
+
+# Local runtime, smoke-test and tool artifacts
+*.log
+*.log.*
+.freebuff/
+Backend-PathSmartAI/.smoke/
+Frontend-PathSmartAI/scratch/
+
+# Dependencies, generated files and local data
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+*.timestamp-*.mjs
+*.err
+.env
+.env.*
+!.env.example
+Backend-PathSmartAI/backups/
+Backend-PathSmartAI/uploads/
+.playwright-mcp/
+Thumbs.db
+.DS_Store
+/package.json
+/package-lock.json
+/docs/superpowers/

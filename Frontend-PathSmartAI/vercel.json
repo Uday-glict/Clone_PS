@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    { "source": "/pathsmart-admin/assets/(.*)", "destination": "/assets/$1" },
+    { "source": "/pathsmart-admin/favicon.ico", "destination": "/favicon.ico" },
+    { "source": "/pathsmart-admin/placeholder.svg", "destination": "/placeholder.svg" },
+    { "source": "/pathsmart-admin/robots.txt", "destination": "/robots.txt" },
+    { "source": "/pathsmart-admin/(pathsmart-[^/]+)", "destination": "/$1" },
+    { "source": "/pathsmart-admin/(.*)", "destination": "/index.html" }
+  ]
+}
