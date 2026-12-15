@@ -64,7 +64,7 @@ export const updateOnScreenGuide = (id: string, payload: any) => api.put(`/on-sc
 export const deleteOnScreenGuide = (id: string) => api.delete(`/on-screen/${id}`);
 
 export const getProductsByUser = (userId: string) => api.get(`/products/lists/${userId}`);
-export const createProduct = (payload: any) => api.post("/products", payload);
+export const createProduct = (payload: any) => api.post("/products/create", payload);
 export const updateProduct = (id: string, payload: any) => api.put(`/products/${id}`, payload);
 export const deleteProduct = (id: string, data: { user_id: string; reason: string }) => api.post(`/products/delete/${id}`, data);
 
