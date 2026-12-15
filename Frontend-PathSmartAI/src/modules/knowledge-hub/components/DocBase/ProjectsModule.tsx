@@ -332,6 +332,19 @@ export function ProjectsModule() {
 
   const submitProject = async () => {
     const name = projectForm.projectName.trim();
+    const normalize = (value: string) => value.trim().replace(/\s+/g, ' ').toLowerCase();
+    const product = products?.find((item: any) => item.id === projectForm.productId);
+    if (name && (projectDialog === 'create' || name !== selectedProject?.projectName)) {
+      if (normalize(name) === normalize(product?.name || product?.product_name || '')) {
+        toast.error('Choose a project name different from the product name');
+        return;
+      }
+      if (projects?.some((p: any) => p.createdBy === userId &&
+          (projectDialog === 'create' || p.id !== selectedId) && normalize(p.projectName || '') === normalize(name))) {
+        toast.error('You already have a project with this name');
+        return;
+      }
+    }
     if (!name || busy) return;
     if (projectDialog === 'create' && !projectForm.productId) {
       toast.error('Select at least one product for this project');

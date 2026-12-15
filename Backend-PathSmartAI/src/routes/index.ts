@@ -14,7 +14,11 @@ import projectRoutes from "./projects.routes";
 import assetRoutes from "./assets.routes";
 import sharedComponentRoutes from "./shared-components.routes";
 
+import { requireAuth } from "../middleware/authHandler";
+import { getDashboard } from "../controllers/dashboard.controller";
+
 const router = Router();
+router.get("/knowledge/dashboard", requireAuth, getDashboard);
 router.use(healthRoutes);
 router.use(microsoftRoutes);
 router.use(itemRoutes);

@@ -10,6 +10,19 @@ import { DatabaseError } from "../errors";
  * cannot infer uuid[] / jsonb for an untyped parameter.
  */
 export class ProjectRepository {
+  static async nameConflict(userId: string, name: string, productIds: string[], projectId?: string) {
+    const result = await pool.query(
+      `SELECT EXISTS (SELECT 1 FROM tbl_products
+                       WHERE id = ANY($3::uuid[]) AND user_id = $1::uuid
+                         AND lower(regexp_replace(trim(product_name), '[[:space:]]+', ' ', 'g')) = lower($2)) AS product,
+              EXISTS (SELECT 1 FROM tbl_documentation_projects
+                       WHERE created_by = $1::uuid AND project_id IS DISTINCT FROM $4::uuid
+                         AND lower(regexp_replace(trim(project_name), '[[:space:]]+', ' ', 'g')) = lower($2)) AS project`,
+      [userId, name.trim().replace(/\s+/g, " "), productIds, projectId ?? null]
+    );
+    return result.rows[0];
+  }
+
   static async getWorkspaceRole(userId: string, workspaceId: string) {
     const result = await pool.query(
       `SELECT p.project_id AS "projectId", COALESCE(pm.project_role, om.member_role) AS role
@@ -101,8 +114,8 @@ export class ProjectRepository {
     let organizationId = created.rows[0]?.organization_id as string | undefined;
     if (!organizationId) {
       const fallback = await pool.query(
-        `SELECT organization_id FROM tbl_organizations WHERE organization_slug = $1`,
-        [slug]
+        `SELECT organization_id FROM tbl_organizations WHERE organization_slug = $1 AND created_by = $2::uuid`,
+        [slug, userId]
       );
       organizationId = fallback.rows[0]?.organization_id;
     }

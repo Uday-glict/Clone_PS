@@ -1,3 +1,4 @@
+import { useAuth } from '@/contexts/AuthContext';
 import React, { createContext, useContext, useState, ReactNode, useCallback } from 'react';
 import { Asset, AssetFolder, Drive, RecentActivity } from '../types/asset-management.types';
 import { assetService } from '../../../services/assetService';
@@ -296,6 +297,12 @@ const mapAsset = (a: any): Asset => {
 };
 
 export const AssetManagementProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+  const { user } = useAuth();
+  return user?.id ? <AccountLibrary key={user.id} loggedUserId={user.id}>{children}</AccountLibrary> : null;
+};
+
+function AccountLibrary({children, loggedUserId}: {children: ReactNode; loggedUserId: string}) {
+  const selectionKey = "asset-product:" + loggedUserId;
   const [drives, setDrives] = useState<Drive[]>([]);
   const [folders, setFolders] = useState<AssetFolder[]>([]);
   const [assets, setAssets] = useState<Asset[]>([]);
@@ -313,7 +320,7 @@ export const AssetManagementProvider: React.FC<{ children: ReactNode }> = ({ chi
   // Product ID is read dynamically from Local Storage (same key used by Manage Docs)
   // so assets, drives and folders inherit the currently selected product.
   const [selectedProductId, setSelectedProductIdState] = useState<string | null>(() =>
-    localStorage.getItem('selected_product_id')
+    localStorage.getItem(selectionKey)
   );
 
   const [selectedAssets, setSelectedAssets] = useState<string[]>([]);
@@ -365,9 +372,9 @@ export const AssetManagementProvider: React.FC<{ children: ReactNode }> = ({ chi
   const setSelectedProductId = useCallback((productId: string | null) => {
     setSelectedProductIdState(productId);
     if (productId) {
-      localStorage.setItem('selected_product_id', productId);
+      localStorage.setItem(selectionKey, productId);
     } else {
-      localStorage.removeItem('selected_product_id');
+      localStorage.removeItem(selectionKey);
     }
   }, []);
 
@@ -529,7 +536,7 @@ export const AssetManagementProvider: React.FC<{ children: ReactNode }> = ({ chi
   // ── Mutations ──
   // Logged-in user id is read dynamically from Local Storage (key set by AuthContext
   // on sign-in/sign-up, same one used across the app e.g. Manage Docs / Products).
-  const loggedUserId = localStorage.getItem('auth_user_id') || '00000000-0000-0000-0000-000000000000';
+
 
   const createDrive = useCallback(async (name: string, description: string, driveIcon?: string | null) => {
     setLoading(true);

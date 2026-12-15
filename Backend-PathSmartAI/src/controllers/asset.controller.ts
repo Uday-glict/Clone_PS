@@ -1,3 +1,4 @@
+import { listOwned } from "../middleware/assetScope";
 import { Request, Response, NextFunction } from "express";
 import { AssetService } from "../services/asset.service";
 
@@ -16,7 +17,7 @@ export class AssetController {
   static async getDrives(req: Request, res: Response, next: NextFunction) {
     try {
       console.log(req.query,"query get drives");
-      const result = await AssetService.getDrives(req.query as any);
+      const result = await listOwned(req, "drive");
       console.log(result,"result repository getDrives");
       res.status(200).json({ success: true, message: "Drives fetched successfully", data: result });
     } catch (error) {
@@ -63,7 +64,7 @@ export class AssetController {
 
   static async getFolders(req: Request, res: Response, next: NextFunction) {
     try {
-      const result = await AssetService.getFolders({ ...req.query, driveId: req.params.driveId } as any);
+      const result = await listOwned(req, "folder");
       res.status(200).json({ success: true, message: "Folders fetched successfully", data: result });
     } catch (error) {
       next(error);
@@ -138,7 +139,7 @@ export class AssetController {
 
   static async getAssets(req: Request, res: Response, next: NextFunction) {
     try {
-      const result = await AssetService.getAssets(req.query as any);
+      const result = await listOwned(req, "asset");
       res.status(200).json({ success: true, message: "Assets fetched successfully", data: result });
     } catch (error) {
       next(error);
@@ -147,7 +148,7 @@ export class AssetController {
 
   static async getRootAssets(req: Request, res: Response, next: NextFunction) {
     try {
-      const result = await AssetService.getRootAssets(req.query as any);
+      const result = await listOwned(req, "asset", true);
       res.status(200).json({ success: true, message: "Root assets fetched successfully", data: result });
     } catch (error) {
       next(error);
@@ -156,7 +157,7 @@ export class AssetController {
 
   static async getRootFolders(req: Request, res: Response, next: NextFunction) {
     try {
-      const result = await AssetService.getRootFolders(req.query as any);
+      const result = await listOwned(req, "folder", true);
       res.status(200).json({ success: true, message: "Root folders fetched successfully", data: result });
     } catch (error) {
       next(error);

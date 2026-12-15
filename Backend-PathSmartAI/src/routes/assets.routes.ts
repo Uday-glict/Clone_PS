@@ -23,34 +23,36 @@ import {
   assetIdParam,
 } from "../validators/asset.validator";
 
+import { assetScope } from "../middleware/assetScope";
+
 const router = Router();
 router.use(requireAuth);
 const upload = multer({ storage: multer.memoryStorage() });
 
 // ── Drive Routes ──────────────────────────────────
-router.post("/drives", validateBody(createDriveSchema), AssetController.createDrive);
-router.get("/drives", validateQuery(driveQuerySchema), AssetController.getDrives);
-router.get("/drives/:driveId", validateParams(driveIdParam), AssetController.getDriveById);
-router.put("/drives/:driveId", validateParams(driveIdParam), validateBody(updateDriveSchema), AssetController.updateDrive);
-router.delete("/drives/:driveId", validateParams(driveIdParam), validateBody(deleteDriveSchema), AssetController.deleteDrive);
+router.post("/drives", validateBody(createDriveSchema), assetScope, AssetController.createDrive);
+router.get("/drives", validateQuery(driveQuerySchema), assetScope, AssetController.getDrives);
+router.get("/drives/:driveId", validateParams(driveIdParam), assetScope, AssetController.getDriveById);
+router.put("/drives/:driveId", validateParams(driveIdParam), validateBody(updateDriveSchema), assetScope, AssetController.updateDrive);
+router.delete("/drives/:driveId", validateParams(driveIdParam), validateBody(deleteDriveSchema), assetScope, AssetController.deleteDrive);
 
 // ── Folder Routes ─────────────────────────────────
-router.post("/folders", validateBody(createFolderSchema), AssetController.createFolder);
-router.get("/drives/:driveId/folders", validateParams(driveIdParam), validateQuery(folderQuerySchema), AssetController.getFolders);
-router.get("/folders/:folderId", validateParams(folderIdParam), AssetController.getFolderById);
-router.put("/folders/:folderId", validateParams(folderIdParam), validateBody(updateFolderSchema), AssetController.updateFolder);
-router.delete("/folders/:folderId", validateParams(folderIdParam), validateBody(deleteFolderSchema), AssetController.deleteFolder);
+router.post("/folders", validateBody(createFolderSchema), assetScope, AssetController.createFolder);
+router.get("/drives/:driveId/folders", validateParams(driveIdParam), validateQuery(folderQuerySchema), assetScope, AssetController.getFolders);
+router.get("/folders/:folderId", validateParams(folderIdParam), assetScope, AssetController.getFolderById);
+router.put("/folders/:folderId", validateParams(folderIdParam), validateBody(updateFolderSchema), assetScope, AssetController.updateFolder);
+router.delete("/folders/:folderId", validateParams(folderIdParam), validateBody(deleteFolderSchema), assetScope, AssetController.deleteFolder);
 
 // ── Asset Routes ──────────────────────────────────
-router.post("/upload", upload.any(), validateBody(uploadAssetSchema), AssetController.uploadAsset);
-router.get("/", validateQuery(assetQuerySchema), AssetController.getAssets);
+router.post("/upload", upload.any(), validateBody(uploadAssetSchema), assetScope, AssetController.uploadAsset);
+router.get("/", validateQuery(assetQuerySchema), assetScope, AssetController.getAssets);
 // Root routes must be registered before the /:assetId catch-all
-router.get("/root", validateQuery(rootAssetQuerySchema), AssetController.getRootAssets);
-router.get("/root-folders", validateQuery(rootFolderQuerySchema), AssetController.getRootFolders);
-router.get("/:assetId", validateParams(assetIdParam), AssetController.getAssetById);
-router.put("/:assetId", validateParams(assetIdParam), validateBody(updateAssetSchema), AssetController.updateAsset);
-router.get("/:assetId/preview", validateParams(assetIdParam), AssetController.getAssetPreview);
-router.get("/:assetId/download", validateParams(assetIdParam), AssetController.getAssetDownload);
-router.delete("/:assetId", validateParams(assetIdParam), validateBody(deleteAssetSchema), AssetController.deleteAsset);
+router.get("/root", validateQuery(rootAssetQuerySchema), assetScope, AssetController.getRootAssets);
+router.get("/root-folders", validateQuery(rootFolderQuerySchema), assetScope, AssetController.getRootFolders);
+router.get("/:assetId", validateParams(assetIdParam), assetScope, AssetController.getAssetById);
+router.put("/:assetId", validateParams(assetIdParam), validateBody(updateAssetSchema), assetScope, AssetController.updateAsset);
+router.get("/:assetId/preview", validateParams(assetIdParam), assetScope, AssetController.getAssetPreview);
+router.get("/:assetId/download", validateParams(assetIdParam), assetScope, AssetController.getAssetDownload);
+router.delete("/:assetId", validateParams(assetIdParam), validateBody(deleteAssetSchema), assetScope, AssetController.deleteAsset);
 
 export default router;

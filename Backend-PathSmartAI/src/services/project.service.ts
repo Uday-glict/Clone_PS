@@ -32,7 +32,14 @@ export class ProjectService {
 
   static async listOrganizations(userId: string) {
     if (!userId) throw new AppError("userId is required", 400);
-    return await ProjectRepository.listOrganizationsForUser(userId);
+    const organizations = await ProjectRepository.listOrganizationsForUser(userId);
+    return organizations.length ? organizations : [await ProjectRepository.ensureOrganizationForUser(userId)];
+  }
+
+  private static async checkName(userId: string, name: string, productIds: string[], projectId?: string) {
+    const conflict = await ProjectRepository.nameConflict(userId, name, productIds, projectId);
+    if (conflict.product) throw new AppError("Choose a project name different from the product name", 400);
+    if (conflict.project) throw new AppError("You already have a project with this name", 409);
   }
 
   static async listProjects(organizationId: string | null, userId: string) {
@@ -77,6 +84,7 @@ export class ProjectService {
       if (!(await ProjectRepository.isOrganizationMember(data.userId, data.organizationId))) {
         throw new AppError("You do not have access to this organization", 403, "ORGANIZATION_FORBIDDEN");
       }
+      await this.checkName(data.userId, data.projectName, data.productIds);
       return await ProjectRepository.createProject({
         organizationId: data.organizationId,
         projectName: data.projectName,
@@ -99,6 +107,10 @@ export class ProjectService {
       await this.requireProjectRole(data.userId, projectId, ["owner", "admin"]);
       const existing = await ProjectRepository.getProject(projectId);
       if (!existing) throw new AppError("Project not found", 404);
+      if (typeof data.projectName === "string" && data.projectName !== existing.projectName) {
+        await this.checkName(data.userId, data.projectName,
+          [existing.productId, ...(existing.products ?? []).map((p: { id: string }) => p.id)].filter(Boolean), projectId);
+      }
       return await ProjectRepository.updateProject(projectId, {
         projectName: (data.projectName as string) ?? null,
         description: (data.description as string) ?? null,

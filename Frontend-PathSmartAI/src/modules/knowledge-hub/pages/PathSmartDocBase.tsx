@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Search, Home, Package, FolderOpen, Puzzle, Download, ShieldCheck, Settings, Eye, ChevronLeft, PanelLeftClose, PanelLeftOpen, FolderKanban
@@ -7,12 +7,12 @@ import { KnowledgeHubStoreProvider, useKnowledgeHubStore } from '../store/knowle
 import { KnowledgeHubDataProvider, useKnowledgeHub } from '@/hooks/useKnowledgeHub.tsx';
 
 // Extracted Modules
-import { DocBaseData } from '../components/DocBase/types';
+
 import { DashboardModule } from '../components/DocBase/DashboardModule';
 import { EditorModule } from '../components/DocBase/EditorModule';
 import { AssetsModule } from '../components/DocBase/AssetsModule';
 import { SharedComponentsPage } from '../shared-components';
-import { ComplianceModule } from '../components/DocBase/ComplianceModule';
+
 import { SettingsModule } from '../components/DocBase/SettingsModule';
 import { ViewerMode } from '../components/DocBase/ViewerMode';
 import { ProjectsModule } from '../components/DocBase/ProjectsModule';
@@ -24,7 +24,7 @@ export default function PathSmartDocBase() {
 
   return (
     <KnowledgeHubStoreProvider productId="">
-      <KnowledgeHubDataProvider userId={userId}>
+      <KnowledgeHubDataProvider key={userId} userId={userId}>
         <PathSmartDocBaseInner />
       </KnowledgeHubDataProvider>
     </KnowledgeHubStoreProvider>
@@ -282,33 +282,11 @@ function PathSmartDocBaseInner() {
     { id: 'manage-docs', label: 'Manage Docs', icon: Package },
     { id: 'assets', label: 'Assets Library', icon: FolderOpen },
     { id: 'shared', label: 'Shared Components', icon: Puzzle },
-    { id: 'compliance', label: 'Mandatory Docs', icon: ShieldCheck, alert: true },
+    { id: 'compliance', label: 'Mandatory Docs', icon: ShieldCheck, alert: false },
     { id: 'settings', label: 'Settings', icon: Settings }
   ];
 
-  const MOCK_DATA = useMemo<DocBaseData>(() => ({
-    stats: { products: 3, articles: 42, assets: 156, compliance: 75 },
-    products: [
-      { id: 1, name: "Core Platform", color: "var(--db-accent)", articles: 24, compliance: 75 },
-      { id: 2, name: "Mobile SDK", color: "var(--db-blue)", articles: 12, compliance: 50 },
-      { id: 3, name: "API Gateway", color: "var(--db-purple)", articles: 6, compliance: 100 }
-    ],
-    recentArticles: [
-      { id: 1, title: "Authentication Flow", path: "Core Platform › Auth", status: "Published", color: "var(--db-green)" },
-      { id: 2, title: "Push Notifications setup", path: "Mobile SDK › Setup", status: "Review", color: "var(--db-blue)" },
-      { id: 3, title: "Rate Limiting Rules", path: "API Gateway › Concepts", status: "Draft", color: "var(--db-yellow)" },
-    ],
-    assets: [
-      { id: 1, name: "brand-logo-light.svg", type: "image", size: "12KB", tags: ["brand"] },
-      { id: 2, name: "architecture-v2.png", type: "image", size: "1.2MB", tags: ["diagram", "core"] },
-      { id: 3, name: "soc2-report.pdf", type: "file", size: "450KB", tags: ["compliance"] },
-    ],
-    components: [
-      { id: 1, title: "Deprecation Notice", type: "Warning", used: 14 },
-      { id: 2, title: "Beta Callout", type: "Info", used: 8 },
-      { id: 3, title: "Pro Tip: Shortcuts", type: "Tip", used: 22 }
-    ]
-  }), []);
+
 
   if (isViewerMode) {
     return (
@@ -408,10 +386,7 @@ function PathSmartDocBaseInner() {
           key={activeTab}
         >
           {activeTab === 'dashboard' && (
-            <DashboardModule
-              data={MOCK_DATA}
-              setTab={setActiveTab}
-            />
+            <DashboardModule setTab={setActiveTab} />
           )}
 
           {activeTab === 'projects' && <ProjectsModule />}
@@ -429,7 +404,7 @@ function PathSmartDocBaseInner() {
           )}
 
           {activeTab === 'compliance' && (
-            <ComplianceModule data={MOCK_DATA.products} />
+            <div className="db-card p-6 mx-6"><h2 className="font-semibold">Mandatory documents</h2><p className="mt-2">No compliance data source is configured. Approval rates are unavailable.</p></div>
           )}
 
           {activeTab === 'settings' && (

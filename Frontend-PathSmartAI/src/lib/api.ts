@@ -65,8 +65,8 @@ export const deleteOnScreenGuide = (id: string) => api.delete(`/on-screen/${id}`
 
 export const getProductsByUser = (userId: string) => api.get(`/products/lists/${userId}`);
 export const createProduct = (payload: any) => api.post("/products/create", payload);
-export const updateProduct = (id: string, payload: any) => api.put(`/products/${id}`, payload);
-export const deleteProduct = (id: string, data: { user_id: string; reason: string }) => api.post(`/products/delete/${id}`, data);
+export const updateProduct = (id: string, payload: any) => api.put(`/products/update/${id}`, payload);
+export const deleteProduct = (id: string, data: { user_id: string; reason: string }) => api.delete(`/products/delete/${id}`, { data });
 
 export const uploadFile = (formData: FormData) => api.post("/upload", formData, {
   headers: { "Content-Type": "multipart/form-data" },
