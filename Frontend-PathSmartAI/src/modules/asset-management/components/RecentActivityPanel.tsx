@@ -12,13 +12,14 @@ import {
   Clock
 } from 'lucide-react';
 
-export const RecentActivityPanel: React.FC = () => {
-  const { recentActivities } = useAssetManagement();
+export const RecentActivityPanel: React.FC<{ onClose: () => void }> = ({onClose}) => {
+  const { recentActivities, overview, overviewError, refreshOverview } = useAssetManagement();
 
   const getActivityIcon = (type: string) => {
     switch (type) {
       case 'upload':
         return Upload;
+      case 'update':
       case 'rename':
         return Edit;
       case 'create_folder':
@@ -59,7 +60,7 @@ export const RecentActivityPanel: React.FC = () => {
 
   const formatActivityText = (act: typeof recentActivities[0]) => {
     const boldUser = <span className="font-semibold text-[var(--db-text)]">{act.user}</span>;
-    const boldAsset = <span className="font-medium text-[var(--db-text)] truncate max-w-[120px] inline-block align-bottom">{act.assetName}</span>;
+    const boldAsset = <span className="font-medium text-[var(--db-text)] truncate max-w-full inline-block align-bottom">{act.assetName}</span>;
     
     switch (act.type) {
       case 'upload':
@@ -96,14 +97,16 @@ export const RecentActivityPanel: React.FC = () => {
   };
 
   return (
-    <div className="w-72 border-l border-[var(--db-border)] bg-[var(--db-surface)] p-4 flex flex-col shrink-0 overflow-y-auto h-full scrollbar-none">
+    <div className="w-72 max-w-full absolute inset-y-0 right-0 z-30 xl:static border-l border-[var(--db-border)] bg-[var(--db-surface)] p-4 flex flex-col shrink-0 overflow-y-auto h-full scrollbar-none">
       <div className="flex items-center gap-2 mb-4 shrink-0">
         <Clock size={16} className="text-[var(--db-accent)]" />
         <h3 className="text-sm font-bold text-[var(--db-text)] uppercase tracking-wider">
           Recent Activity
         </h3>
+        <button aria-label="Close activity" className="ml-auto text-lg" onClick={onClose}>×</button>
       </div>
 
+      {overviewError && <button className="text-xs text-[var(--db-accent)]" onClick={refreshOverview}>Couldn’t refresh activity. Retry</button>}
       <div className="flex-1 overflow-y-auto pr-0.5 space-y-3.5">
         {recentActivities.map((act) => {
           const Icon = getActivityIcon(act.type);
@@ -118,7 +121,7 @@ export const RecentActivityPanel: React.FC = () => {
                 <p className="text-[var(--db-text2)] leading-relaxed">
                   {formatActivityText(act)}
                 </p>
-                <span className="text-[10px] text-[var(--db-text3)] block">
+                <span title={new Date(act.timestamp).toLocaleString()} className="text-[10px] text-[var(--db-text2)] block">
                   {getRelativeTime(act.timestamp)}
                 </span>
               </div>
@@ -126,7 +129,8 @@ export const RecentActivityPanel: React.FC = () => {
           );
         })}
 
-        {recentActivities.length === 0 && (
+        {!overview && !overviewError && <p role="status">Loading activity…</p>}
+        {overview && recentActivities.length === 0 && (
           <div className="text-center py-10 text-[var(--db-text3)] italic">
             No recent activity
           </div>

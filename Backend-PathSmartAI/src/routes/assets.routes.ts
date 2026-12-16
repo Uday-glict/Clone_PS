@@ -23,10 +23,12 @@ import {
   assetIdParam,
 } from "../validators/asset.validator";
 
-import { assetScope } from "../middleware/assetScope";
+import { z } from "zod";
+import { assetOverview, assetScope } from "../middleware/assetScope";
 
 const router = Router();
 router.use(requireAuth);
+router.get("/overview", validateQuery(z.object({ workspaceId: z.string().uuid() })), assetOverview);
 const upload = multer({ storage: multer.memoryStorage() });
 
 // ── Drive Routes ──────────────────────────────────

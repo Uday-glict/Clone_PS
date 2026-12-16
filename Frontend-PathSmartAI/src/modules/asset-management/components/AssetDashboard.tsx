@@ -28,7 +28,7 @@ export const AssetDashboard: React.FC = () => {
   const {
     assets, folders, drives, currentDrive, currentFolder, currentRootFolder,
     selectedSidebarSection, selectedProductId, viewMode, setViewMode,
-    searchQuery, filters, showPreviewPanel,
+    searchQuery, filters, fetchAssetById, setPreviewAsset, showPreviewPanel, toggleShowPreviewPanel, refreshOverview,
     toggleShowCreateDriveModal, toggleShowCreateFolderModal,
     toggleShowUploadModal, setCurrentDrive, setCurrentFolder, setCurrentRootFolder,
     pagination, setPagination, fetchAssets, loading,
@@ -36,6 +36,19 @@ export const AssetDashboard: React.FC = () => {
   } = useAssetManagement();
 
   const [showActivities, setShowActivities] = React.useState(false);
+  const linkedId = React.useRef(new URLSearchParams(window.location.search).get('asset'));
+  useEffect(() => {
+    if (!linkedId.current || !/^[0-9a-f-]{36}$/i.test(linkedId.current)) return;
+    let active = true;
+    fetchAssetById(linkedId.current).then(asset => {
+      if (!active) return;
+      linkedId.current = null;
+      setPreviewAsset(asset);
+      if (!showPreviewPanel) toggleShowPreviewPanel();
+    }).catch(() => { if (active) linkedId.current = null; });
+    return () => { active = false; };
+  }, [fetchAssetById, setPreviewAsset, showPreviewPanel, toggleShowPreviewPanel]);
+  useEffect(() => { if (showPreviewPanel) setShowActivities(false); }, [showPreviewPanel]);
 
   useEffect(() => {
     fetchDrives();
@@ -159,8 +172,8 @@ export const AssetDashboard: React.FC = () => {
       <AssetSidebar />
 
       <div className="flex-1 flex flex-col min-w-0 bg-[var(--db-bg)]">
-        <div className="px-6 pt-4 pb-4 border-b border-[var(--db-border)] bg-[var(--db-surface)]/60 backdrop-blur-md shrink-0">
-          <div className="flex items-center justify-between gap-4 mb-3">
+        <div className="px-4 pt-3 pb-3 border-b border-[var(--db-border)] bg-[var(--db-surface)]/60 backdrop-blur-md shrink-0">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
             <div className="flex items-center gap-3 min-w-0">
               {hasSelectedWorkspace && (
                 <button onClick={handleBackToDashboard}
@@ -243,7 +256,11 @@ export const AssetDashboard: React.FC = () => {
                 </select>
               </div>
             )}
-            <button onClick={() => setShowActivities(!showActivities)}
+            <button onClick={() => {
+                if (showPreviewPanel) toggleShowPreviewPanel();
+                if (!showActivities) refreshOverview();
+                setShowActivities(!showActivities);
+              }}
               className={`p-1.5 rounded-lg border transition-all text-xs flex items-center gap-1.5 ${
                 showActivities
                   ? 'border-[var(--db-accent)] text-[var(--db-accent)] bg-[var(--db-accent)]/10'
@@ -327,7 +344,7 @@ export const AssetDashboard: React.FC = () => {
       </div>
 
       {showPreviewPanel && <AssetPreviewDrawer />}
-      {showActivities && <RecentActivityPanel />}
+      {showActivities && <RecentActivityPanel onClose={() => setShowActivities(false)} />}
 
       <CreateDriveModal />
       <CreateFolderModal />

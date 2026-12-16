@@ -1,3 +1,4 @@
+import { useProtectedPreview } from './useProtectedPreview';
 import React from 'react';
 import { 
   FileText, 
@@ -82,7 +83,10 @@ const formatFileSize = (bytes?: number): string => {
 };
 
 export const AssetCard: React.FC<AssetCardProps> = ({ item }) => {
-  const { 
+  const preview = useProtectedPreview(item.type === 'file' && item.data.type === 'image' && item.data.size <= 5242880
+    ? item.data.id : undefined);
+  const {
+    showPreviewPanel,
     selectedAssets, 
     toggleAssetSelection, 
     setPreviewAsset, 
@@ -241,7 +245,7 @@ export const AssetCard: React.FC<AssetCardProps> = ({ item }) => {
     e.stopPropagation();
     toggleAssetSelection(asset.id);
     setPreviewAsset(asset);
-    toggleShowPreviewPanel();
+    if (!showPreviewPanel) toggleShowPreviewPanel();
   };
 
   return (
@@ -288,7 +292,7 @@ export const AssetCard: React.FC<AssetCardProps> = ({ item }) => {
               onClick={(e) => {
                 e.stopPropagation();
                 setPreviewAsset(asset);
-                toggleShowPreviewPanel();
+                if (!showPreviewPanel) toggleShowPreviewPanel();
               }}
               className="hover:bg-[var(--db-surface2)] text-xs"
             >
@@ -322,8 +326,8 @@ export const AssetCard: React.FC<AssetCardProps> = ({ item }) => {
 
       {/* Media frame */}
       <div className="aspect-video bg-[var(--db-surface2)] rounded-xl overflow-hidden flex items-center justify-center border border-[var(--db-border)] select-none">
-        {asset.thumbnailUrl ? (
-          <img src={asset.thumbnailUrl} alt={asset.name} className="w-full h-full object-cover transition-transform group-hover:scale-105 duration-500" />
+        {preview?.url ? (
+          <img src={preview.url} alt={asset.name} className="w-full h-full object-contain transition-transform group-hover:scale-105 duration-500" />
         ) : (
           <Icon size={34} className={iconColor} />
         )}

@@ -1,9 +1,15 @@
+import { apiClient } from '@/services/apiClient';
 import { useAuth } from '@/contexts/AuthContext';
 import React, { createContext, useContext, useState, ReactNode, useCallback } from 'react';
 import { Asset, AssetFolder, Drive, RecentActivity } from '../types/asset-management.types';
 import { assetService } from '../../../services/assetService';
 import { toast } from 'sonner';
 import { handleApiError } from '../../../utils/errorHandler';
+
+type LibraryOverview = {
+  drives: number; folders: number; assets: number; bytes: number; recent: number;
+  activity: RecentActivity[];
+};
 
 export type SidebarSection = 'root' | 'folders' | 'product-assets' | 'my-assets' | 'shared-assets' | 'recent-assets' | 'recycle-bin';
 
@@ -20,6 +26,9 @@ interface AssetManagementContextType {
   rootFolders: AssetFolder[];
   assets: Asset[];
   rootAssets: Asset[];
+  overview?: LibraryOverview;
+  overviewError: boolean;
+  refreshOverview: () => void;
   recentActivities: RecentActivity[];
   currentDrive: Drive | null;
   currentFolder: AssetFolder | null;
@@ -91,7 +100,7 @@ interface AssetManagementContextType {
   fetchRootAssets: () => Promise<void>;
   fetchRootFolders: () => Promise<void>;
   createDrive: (name: string, description: string, driveIcon?: string | null) => Promise<void>;
-  createFolder: (name: string, targetDriveId?: string | null, targetFolderId?: string | null, folderDescription?: string | null) => Promise<void>;
+  createFolder: (name: string, targetDriveId?: string | null, targetFolderId?: string | null, folderDescription?: string | null) => Promise<string | undefined>;
   uploadFiles: (formData: FormData, onProgress?: (percent: number) => void) => Promise<any>;
   refreshAfterUpload: (target?: { location?: 'root' | 'drive' | 'folder'; driveId?: string | null; folderId?: string | null; parentFolderId?: string | null }) => Promise<void>;
   downloadAsset: (asset: Asset) => Promise<void>;
@@ -308,7 +317,7 @@ function AccountLibrary({children, loggedUserId}: {children: ReactNode; loggedUs
   const [assets, setAssets] = useState<Asset[]>([]);
   const [rootAssets, setRootAssets] = useState<Asset[]>([]);
   const [rootFolders, setRootFolders] = useState<AssetFolder[]>([]);
-  const [recentActivities] = useState<RecentActivity[]>([]);
+
 
   const [currentDrive, setCurrentDriveInner] = useState<Drive | null>(null);
   const [currentFolder, setCurrentFolderInner] = useState<AssetFolder | null>(null);
@@ -349,6 +358,20 @@ function AccountLibrary({children, loggedUserId}: {children: ReactNode; loggedUs
   const [sortOrder, setSortOrder] = useState<string>('desc');
 
   const workspaceId = localStorage.getItem('workspace_id') || '00000000-0000-0000-0000-000000000000';
+
+  const [overview, setOverview] = useState<LibraryOverview>();
+  const [overviewError, setOverviewError] = useState(false);
+  const [revision, refreshOverview] = React.useReducer((value:number) => value + 1, 0);
+  React.useEffect(() => {
+    const controller = new AbortController();
+    apiClient.get<unknown,LibraryOverview>('/assets/overview', { params: {workspaceId}, signal: controller.signal })
+      .then(data => {
+        if (!controller.signal.aborted) { setOverview(data); setOverviewError(false); }
+      })
+      .catch(() => { if (!controller.signal.aborted) setOverviewError(true); });
+    return () => controller.abort();
+  }, [loggedUserId, workspaceId, revision]);
+  const recentActivities = overview?.activity ?? [];
 
   // Reset to page 1 whenever the active drive/folder scope changes so pagination
   // never carries a page number from a previous location.
@@ -549,6 +572,7 @@ function AccountLibrary({children, loggedUserId}: {children: ReactNode; loggedUs
         driveIcon: driveIcon || null,
         createdBy: loggedUserId,
       });
+      refreshOverview();
       toast.success('Drive created successfully');
       await fetchDrives();
     } catch (err: any) {
@@ -564,7 +588,7 @@ function AccountLibrary({children, loggedUserId}: {children: ReactNode; loggedUs
     try {
       const driveId = targetDriveId !== undefined ? targetDriveId : currentDrive?.id;
       const parentId = targetFolderId !== undefined ? targetFolderId : (currentFolder?.id || null);
-      await assetService.createFolder({
+      const created: any = await assetService.createFolder({
         workspaceId,
         productId: selectedProductId,
         driveId: driveId || null,
@@ -573,12 +597,14 @@ function AccountLibrary({children, loggedUserId}: {children: ReactNode; loggedUs
         folderDescription: folderDescription || null,
         createdBy: loggedUserId,
       });
+      refreshOverview();
       toast.success('Folder created successfully');
       if (driveId) {
         await fetchFolders(driveId, parentId);
       } else {
         await fetchRootFolders();
       }
+      return created?.folder_id ?? created?.folderId ?? created?.id;
     } catch (err: any) {
       console.error('Failed to create folder', err);
       handleApiError(err);
@@ -611,6 +637,7 @@ function AccountLibrary({children, loggedUserId}: {children: ReactNode; loggedUs
     folderId?: string | null;
     parentFolderId?: string | null;
   }) => {
+    refreshOverview();
     if (target?.location === 'drive' && target.driveId) {
       await fetchAssets({ driveId: target.driveId, folderId: target.folderId || undefined });
       await fetchDrives();
@@ -660,6 +687,7 @@ function AccountLibrary({children, loggedUserId}: {children: ReactNode; loggedUs
     setLoading(true);
     try {
       await assetService.deleteDrive(id, { modifiedBy: loggedUserId });
+      refreshOverview();
       toast.success('Drive deleted successfully');
       setCurrentDrive(null);
       setFolders(prev => prev.filter(f => f.drive_id !== id));
@@ -676,6 +704,7 @@ function AccountLibrary({children, loggedUserId}: {children: ReactNode; loggedUs
     setLoading(true);
     try {
       await assetService.deleteFolder(id, { modifiedBy: loggedUserId });
+      refreshOverview();
       toast.success('Folder deleted successfully');
       setFolders(prev => prev.filter(f => f.folder_id !== id && f.parent_folder_id !== id));
       setRootFolders(prev => prev.filter(f => f.folder_id !== id && f.parent_folder_id !== id));
@@ -692,6 +721,7 @@ function AccountLibrary({children, loggedUserId}: {children: ReactNode; loggedUs
     setLoading(true);
     try {
       await assetService.deleteAsset(id, { modifiedBy: loggedUserId });
+      refreshOverview();
       toast.success('Asset deleted successfully');
       setAssets(prev => prev.filter(a => a.id !== id));
       setRootAssets(prev => prev.filter(a => a.id !== id));
@@ -711,6 +741,7 @@ function AccountLibrary({children, loggedUserId}: {children: ReactNode; loggedUs
       const updated = mapDrive(res?.data || res);
       setDrives(prev => prev.map(d => d.id === id ? updated : d));
       setCurrentDrive(prev => prev && prev.id === id ? updated : prev);
+      refreshOverview();
       toast.success('Drive updated successfully');
     } catch (err: any) {
       console.error('Failed to update drive', err);
@@ -728,6 +759,7 @@ function AccountLibrary({children, loggedUserId}: {children: ReactNode; loggedUs
       setFolders(prev => prev.map(f => f.folder_id === id ? updated : f));
       setRootFolders(prev => prev.map(f => f.folder_id === id ? updated : f));
       if (currentDrive) await fetchFolders(currentDrive.id, currentFolder?.parent_folder_id || null);
+      refreshOverview();
       toast.success('Folder updated successfully');
     } catch (err: any) {
       console.error('Failed to update folder', err);
@@ -745,6 +777,7 @@ function AccountLibrary({children, loggedUserId}: {children: ReactNode; loggedUs
       setAssets(prev => prev.map(a => a.id === id ? updated : a));
       setRootAssets(prev => prev.map(a => a.id === id ? updated : a));
       setRootFolderAssets(prev => prev.map(a => a.id === id ? updated : a));
+      refreshOverview();
       toast.success('Asset updated successfully');
     } catch (err: any) {
       console.error('Failed to update asset', err);
@@ -774,7 +807,7 @@ function AccountLibrary({children, loggedUserId}: {children: ReactNode; loggedUs
   return (
     <AssetManagementContext.Provider
       value={{
-        drives, folders, rootFolders, assets, rootAssets, recentActivities,
+        drives, folders, rootFolders, assets, rootAssets, recentActivities, overview, overviewError, refreshOverview,
         currentDrive, currentFolder, currentRootFolder,
         rootFolderAssets, rootFolderAssetsLoading, rootFolderAssetsError,
         selectedSidebarSection, selectedProductId,

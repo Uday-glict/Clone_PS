@@ -84,3 +84,36 @@ export async function listOwned(req: Request, kind: Kind, root = false) {
   return {items, pagination: {page, limit, totalRecords: total, totalPages,
     hasNextPage: page < totalPages, hasPreviousPage: page > 1}};
 }
+
+/** Workspace totals and recent events come from the same owner-scoped snapshot. */
+export const assetOverview: RequestHandler = async (req,res,next) => {
+  try {
+    const { rows } = await pool.query(`
+      WITH library AS (
+        SELECT drive_id id, 'create_drive' kind, drive_name name, 0::bigint bytes,
+               created_date, modified_date, is_active
+        FROM tbl_asset_drives WHERE created_by=$1 AND workspace_id=$2
+        UNION ALL
+        SELECT folder_id, 'create_folder', folder_name, 0, created_date, modified_date, is_active
+        FROM tbl_asset_folders WHERE created_by=$1 AND workspace_id=$2
+        UNION ALL
+        SELECT asset_id, 'upload', asset_name, file_size, created_date, modified_date, is_active
+        FROM tbl_asset_details WHERE created_by=$1 AND workspace_id=$2
+      ), events AS (
+        SELECT id::text || '-new' id, kind type, name AS "assetName", created_date AS timestamp, 'You' AS "user"
+        FROM library WHERE created_date IS NOT NULL
+        UNION ALL
+        SELECT id::text || '-change', CASE WHEN is_active THEN 'update' ELSE 'delete' END,
+               name, modified_date, 'You'
+        FROM library WHERE modified_date > created_date
+      )
+      SELECT count(*) FILTER (WHERE kind='create_drive')::int drives,
+             count(*) FILTER (WHERE kind='create_folder')::int folders,
+             count(*) FILTER (WHERE kind='upload')::int assets,
+             count(*) FILTER (WHERE kind='upload' AND created_date >= now()-interval '7 days')::int recent,
+             coalesce(sum(bytes),0)::float8 bytes,
+             coalesce((SELECT json_agg(e) FROM (SELECT * FROM events ORDER BY timestamp DESC,id LIMIT 30) e),'[]') activity
+      FROM library WHERE is_active`, [req.user!.user_id, req.query.workspaceId]);
+    res.set("Cache-Control","private, no-store").json({success:true,data:rows[0]});
+  } catch (error) { next(error); }
+};

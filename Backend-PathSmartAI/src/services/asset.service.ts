@@ -518,20 +518,18 @@ export class AssetService {
 
   static async getAssetFileInfo(assetId: string) {
     const info = await AssetRepository.getAssetFileInfo(assetId);
-    console.log(info, "info");
     if (!info) throw new NotFoundError("Asset not found");
-    return info;
+    return {
+      ...info,
+      mimeType: info.mimeType ?? info.mime_type,
+      storagePath: info.storagePath ?? info.storage_path,
+      original_file_name: info.original_file_name ?? info.originalFileName,
+    };
   }
 
   static async getAssetPreview(assetId: string) {
     const info = await AssetService.getAssetFileInfo(assetId);
-    const previewableTypes = ["image", "video", "audio", "document", "text"];
-    console.log(info, "info");
-    const assetType = getAssetType(info.mimeType);
-    console.log(assetType, "assetType");
-    console.log(info.storagePath, "info.storage_path");
     const stream = await StorageService.getFileStream(info.storagePath);
-    console.log(stream, "stream check");
     if (!stream) throw new NotFoundError("File not found on disk");
     return { stream, mimeType: info.mimeType };
   }

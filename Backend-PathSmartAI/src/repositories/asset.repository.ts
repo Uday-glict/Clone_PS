@@ -120,7 +120,7 @@ export class AssetRepository {
 
       console.log(result.rows[0], " row result repository getDriveById");
       console.log(result.rows[0]?.p_result, "result repository getDriveById");
-      return result.rows[0]?.p_result ?? null;
+      return result.rows[0]?.p_result ?? result.rows[0]?.o_result ?? null;
     } catch (error: any) {
       console.log(error.message, "error repository getDriveById");
       throw new DatabaseError(error.message);
@@ -278,7 +278,7 @@ export class AssetRepository {
       );
       console.log(result.rows[0], "result repository getFolderById");
 
-      return result.rows[0]?.p_result ?? null;
+      return result.rows[0]?.p_result ?? result.rows[0]?.o_result ?? null;
     } catch (error: any) {
       throw new DatabaseError(error.message);
     }
@@ -578,7 +578,7 @@ export class AssetRepository {
         [id]
       );
       console.log(result.rows[0], "result  get details repository getAssetById");
-      return result.rows[0]?.p_result ?? null;
+      return result.rows[0]?.p_result ?? result.rows[0]?.o_result ?? null;
     } catch (error: any) {
       throw new DatabaseError(error.message);
     }
@@ -619,7 +619,7 @@ export class AssetRepository {
         [assetId]
       );
       console.log(result.rows[0], "result  get details repository getAssetFileInfo");
-      return result.rows[0]?.p_result ?? null;
+      return result.rows[0]?.p_result ?? result.rows[0]?.o_result ?? null;
     } catch (error: any) {
       throw new DatabaseError(error.message);
     }

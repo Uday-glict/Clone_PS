@@ -20,7 +20,7 @@ import {
   Check,
   Loader2
 } from 'lucide-react';
-import { assetService } from '../../../services/assetService';
+import { useProtectedPreview } from './useProtectedPreview';
 
 const getAssetIcon = (type: Asset['type']) => {
   switch (type) {
@@ -51,8 +51,10 @@ export const AssetPreviewDrawer: React.FC = () => {
   const [downloading, setDownloading] = useState(false);
   const [previewStatus, setPreviewStatus] = useState<'loading' | 'loaded' | 'error'>('loading');
 
-  const previewUrl = previewAsset ? assetService.getPreviewUrl(previewAsset.id) : '';
   const isPreviewable = previewAsset ? PREVIEWABLE_TYPES.includes(previewAsset.type) : false;
+
+  const preview = useProtectedPreview(isPreviewable ? previewAsset?.id : undefined);
+  const previewUrl = preview?.url;
 
   // Load the latest asset details via Get By Id whenever the drawer opens so no
   // stale data is ever displayed.
@@ -76,9 +78,12 @@ export const AssetPreviewDrawer: React.FC = () => {
   const Icon = getAssetIcon(previewAsset.type);
   const formattedSize = formatFileSize(previewAsset.size);
 
-  const handleCopyLink = () => {
+  const assetLink = new URL(import.meta.env.BASE_URL + 'guide/knowledge-hub', window.location.origin);
+  assetLink.searchParams.set('tab', 'assets');
+  assetLink.searchParams.set('asset', previewAsset.id);
+  const handleCopyLink = async () => {
+    await navigator.clipboard.writeText(assetLink.href);
     setCopiedLink(true);
-    navigator.clipboard.writeText(`${window.location.origin}/shared/assets/${previewAsset.id}`);
     setTimeout(() => setCopiedLink(false), 2000);
   };
 
@@ -130,7 +135,7 @@ export const AssetPreviewDrawer: React.FC = () => {
     }
     if (previewAsset.type === 'pdf') {
       return (
-        <iframe src={previewUrl} title={previewAsset.name} className="w-full h-full"
+        <iframe sandbox="" src={previewUrl} title={previewAsset.name} className="w-full h-full"
           onLoad={() => setPreviewStatus('loaded')}
           onError={() => setPreviewStatus('error')} />
       );
@@ -149,7 +154,7 @@ export const AssetPreviewDrawer: React.FC = () => {
   };
 
   return (
-    <div className="w-80 border-l border-[var(--db-border)] bg-[var(--db-surface)] p-4 flex flex-col shrink-0 overflow-y-auto h-full scrollbar-none">
+    <div className="w-80 max-w-full absolute inset-y-0 right-0 z-30 2xl:static border-l border-[var(--db-border)] bg-[var(--db-surface)] p-4 flex flex-col shrink-0 overflow-y-auto h-full scrollbar-none">
       <div className="flex items-center justify-between mb-4 shrink-0">
         <h3 className="text-sm font-bold text-[var(--db-text)] uppercase tracking-wider">Asset Preview</h3>
         <button onClick={toggleShowPreviewPanel}
@@ -159,14 +164,14 @@ export const AssetPreviewDrawer: React.FC = () => {
       </div>
 
       <div className="flex-1 flex flex-col gap-5 min-h-0">
-        <div className="aspect-video bg-[var(--db-surface2)] rounded-xl flex items-center justify-center overflow-hidden border border-[var(--db-border)] relative">
-          {renderPreviewContent()}
+        <div className="aspect-video shrink-0 bg-[var(--db-surface2)] rounded-xl flex items-center justify-center overflow-hidden border border-[var(--db-border)] relative">
+          {(!isPreviewable || previewUrl) && renderPreviewContent()}
           {isPreviewable && previewStatus === 'loading' && (
             <div className="absolute inset-0 flex items-center justify-center bg-[var(--db-surface2)]">
               <Loader2 size={22} className="animate-spin text-[var(--db-accent)]" />
             </div>
           )}
-          {isPreviewable && previewStatus === 'error' && (
+          {isPreviewable && (previewStatus === 'error' || (preview && !previewUrl)) && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[var(--db-surface2)] px-4 text-center">
               <Icon size={38} className="text-[var(--db-text3)]" />
               <p className="text-xs text-[var(--db-text3)]">Preview unavailable. Use Download to get the original file.</p>
@@ -211,7 +216,7 @@ export const AssetPreviewDrawer: React.FC = () => {
           </div>
           <div className="flex justify-between">
             <span className="text-[var(--db-text2)]">Created By</span>
-            <span className="font-semibold text-[var(--db-text)]">{previewAsset.created_by || previewAsset.createdBy}</span>
+            <span className="font-semibold text-[var(--db-text)]">You</span>
           </div>
           <div className="flex justify-between">
             <span className="text-[var(--db-text2)]">Date Uploaded</span>
@@ -226,18 +231,18 @@ export const AssetPreviewDrawer: React.FC = () => {
           {previewAsset.modified_by && (
             <div className="flex justify-between">
               <span className="text-[var(--db-text2)]">Modified By</span>
-              <span className="font-semibold text-[var(--db-text)]">{previewAsset.modified_by}</span>
+              <span className="font-semibold text-[var(--db-text)]">{previewAsset.modified_by === previewAsset.created_by ? 'You' : 'Another user'}</span>
             </div>
           )}
         </div>
 
         <div className="border-t border-[var(--db-border)] pt-4 space-y-3">
           <h5 className="text-[10px] font-bold text-[var(--db-accent)] uppercase tracking-wider flex items-center gap-1">
-            <Share2 size={12} /> Sharing & Distribution
+            <Share2 size={12} /> Private link · Sign-in required
           </h5>
           <div className="flex items-center gap-1.5 bg-[var(--db-surface2)] border border-[var(--db-border)] rounded-lg p-1.5 text-xs">
             <input type="text" readOnly
-              value={`${window.location.origin}/shared/assets/${previewAsset.id}`}
+              value={assetLink.href}
               className="bg-transparent text-[var(--db-text2)] outline-none flex-1 truncate pr-1" />
             <button onClick={handleCopyLink}
               className="p-1 text-[var(--db-text2)] hover:text-[var(--db-text)] bg-[var(--db-surface3)] rounded hover:bg-[var(--db-border)] transition-colors">

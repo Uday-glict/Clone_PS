@@ -4,7 +4,7 @@ import { UI_ASSET_TYPES } from '../types/asset-management.types';
 import { Filter, X } from 'lucide-react';
 
 export const AssetFilters: React.FC = () => {
-  const { filters, setFilters, assets } = useAssetManagement();
+  const { filters, setFilters, assets, rootAssets, rootFolderAssets } = useAssetManagement();
 
   const handleFilterChange = (key: keyof typeof filters, value: string | null) => {
     setFilters(prev => ({
@@ -23,14 +23,14 @@ export const AssetFilters: React.FC = () => {
   const ownerOptions = useMemo(() => {
     const seen = new Set<string>();
     const owners: Array<{ value: string; label: string }> = [];
-    assets.forEach(a => {
+    [...assets,...rootAssets,...rootFolderAssets].forEach(a => {
       const by = a.created_by;
       if (!by || seen.has(by)) return;
       seen.add(by);
-      owners.push({ value: by, label: by.slice(0, 8) });
+      owners.push({ value: by, label: 'You' });
     });
     return owners;
-  }, [assets]);
+  }, [assets, rootAssets, rootFolderAssets]);
 
   const dateRanges = [
     { label: 'Today', value: 'today' },

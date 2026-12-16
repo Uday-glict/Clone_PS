@@ -64,7 +64,7 @@ export const UploadModal: React.FC = () => {
     showUploadModal, toggleShowUploadModal,
     currentDrive, drives, rootFolders, rootFoldersLoading,
     selectedProductId, uploadFiles, refreshAfterUpload,
-    fetchDrives, fetchRootFolders,
+    fetchDrives, fetchRootFolders, createFolder,
   } = useAssetManagement();
 
   const [files, setFiles] = useState<UploadingFile[]>([]);
@@ -84,7 +84,9 @@ export const UploadModal: React.FC = () => {
   const [filesTouched, setFilesTouched] = useState(false);
 
   const filesRef = useRef<UploadingFile[]>([]);
-  const pendingUploadsRef = useRef(0);
+  const [batchActive, setBatchActive] = useState(false);
+  const [newFolder, setNewFolder] = useState('');
+  const [creatingFolder, setCreatingFolder] = useState(false);
   const replaceTargetRef = useRef<string | null>(null);
   const refreshTargetRef = useRef<{ location?: 'root' | 'drive' | 'folder'; driveId?: string | null; folderId?: string | null } | null>(null);
 
@@ -92,12 +94,13 @@ export const UploadModal: React.FC = () => {
     filesRef.current = files;
   }, [files]);
 
-  const uploading = files.some(f => f.status === 'uploading');
+  const uploading = batchActive || creatingFolder;
 
   // Reset everything when the modal is closed
   const resetState = () => {
     filesRef.current.forEach(f => f.previewUrl && URL.revokeObjectURL(f.previewUrl));
     setFiles([]);
+    setNewFolder('');
     setLocation('root');
     setSelectedDriveId('');
     setSelectedFolderId('');
@@ -107,7 +110,7 @@ export const UploadModal: React.FC = () => {
     setDriveTouched(false);
     setFolderTouched(false);
     setFilesTouched(false);
-    pendingUploadsRef.current = 0;
+
     refreshTargetRef.current = null;
   };
 
@@ -131,17 +134,15 @@ export const UploadModal: React.FC = () => {
 
   // Lazily load root folders when the Folder location is active.
   useEffect(() => {
-    if (location === 'folder' && rootFolders.length === 0 && !rootFoldersLoading) {
-      fetchRootFolders();
-    }
-  }, [location, rootFolders.length, rootFoldersLoading, fetchRootFolders]);
+    if (showUploadModal && location === 'folder') void fetchRootFolders();
+  }, [showUploadModal, location, fetchRootFolders]);
 
   // Drive that scopes the folder dropdown for the Drive location
   const folderDriveId = location === 'drive' ? selectedDriveId : '';
 
   // Load ALL folders for the selected drive (indented tree). Changing the drive
   // reloads the list; the selection is cleared in the effect below.
-  const { options: folderOptions, tree: folderTree, loading: loadingFolders, loaded: folderLoaded, error: folderError } = useFolderOptions(
+  const { options: folderOptions, tree: folderTree, loading: loadingFolders, loaded: folderLoaded, error: folderError, reload: reloadFolders } = useFolderOptions(
     location === 'drive' ? folderDriveId || undefined : undefined,
     location === 'drive' && !!folderDriveId
   );
@@ -279,27 +280,7 @@ export const UploadModal: React.FC = () => {
   };
 
   // ── Upload ──
-  const finishBatch = async () => {
-    const current = filesRef.current;
-    const completed = current.filter(f => f.status === 'completed').length;
-    const failed = current.filter(f => f.status === 'failed').length;
-
-    // Refresh asset listing + drive/folder counts once after the batch settles.
-    if (completed > 0) {
-      await refreshAfterUpload(refreshTargetRef.current);
-    }
-
-    if (completed > 0 && failed === 0) {
-      toast.success(`${completed} file${completed > 1 ? 's' : ''} uploaded successfully`);
-      toggleShowUploadModal();
-      resetState();
-    } else if (failed > 0) {
-      toast.error(`${failed} file${failed > 1 ? 's' : ''} failed to upload. Retry from the queue.`);
-    }
-  };
-
   const startUpload = async (fileItem: UploadingFile, index: number) => {
-    pendingUploadsRef.current += 1;
 
     // Asset Name maps to the backend's per-file assetName.
     // First file uses the field as-is; extras get a numeric suffix.
@@ -336,28 +317,49 @@ export const UploadModal: React.FC = () => {
         setFiles(prev => prev.map(f => f.id === fileItem.id ? { ...f, progress: percent } : f));
       });
       setFiles(prev => prev.map(f => f.id === fileItem.id ? { ...f, progress: 100, status: 'completed' } : f));
+      return true;
     } catch (err: any) {
       setFiles(prev => prev.map(f => f.id === fileItem.id ? { ...f, status: 'failed', error: err?.message || 'Upload failed' } : f));
-    } finally {
-      pendingUploadsRef.current -= 1;
-      if (pendingUploadsRef.current === 0) finishBatch();
+      return false;
     }
   };
 
-  const uploadAll = () => {
-    if (!canUpload) return;
-    files.filter(f => f.status === 'queued').forEach((f, idx) => startUpload(f, idx));
+  const runBatch = async (batch: UploadingFile[]) => {
+    if (uploading || !batch.length || validationReason()) return;
+    setBatchActive(true);
+    try {
+      const results = await Promise.all(batch.map(startUpload));
+      const completed = results.filter(Boolean).length;
+      const failed = batch.length - completed;
+      if (completed) await refreshAfterUpload(refreshTargetRef.current);
+      if (failed) toast.error(failed + ' upload(s) failed. Retry from the queue.');
+      else if (files.every(f => f.status === 'completed' || batch.includes(f))) {
+        toast.success(completed + (completed === 1 ? ' file uploaded' : ' files uploaded'));
+        resetState();
+        toggleShowUploadModal();
+      }
+    } finally { setBatchActive(false); }
   };
+  const uploadAll = () => runBatch(files.filter(f => f.status === 'queued'));
+  const retryUpload = (id: string) => runBatch(files.filter(f => f.id === id && f.status === 'failed'));
 
-  const retryUpload = (id: string) => {
-    if (uploading) return;
-    const f = files.find(x => x.id === id);
-    if (f) startUpload({ ...f, progress: 0, status: 'queued' }, 0);
+  const addFolder = async () => {
+    if (!newFolder.trim() || uploading) return;
+    setCreatingFolder(true);
+    try {
+      const drive = location === 'drive' ? selectedDriveId : null;
+      const id = await createFolder(newFolder.trim(), drive, null);
+      if (!id) return;
+      if (drive) await reloadFolders(drive);
+      setSelectedFolderId(id);
+      setFolderTouched(false);
+      setNewFolder('');
+    } finally { setCreatingFolder(false); }
   };
 
   return (
     <Dialog open={showUploadModal} onOpenChange={(open) => { if (!open && !uploading) { toggleShowUploadModal(); resetState(); } }}>
-      <DialogContent className="sm:max-w-[560px] bg-[var(--db-surface)] border-[var(--db-border)] text-[var(--db-text)]">
+      <DialogContent className="w-[calc(100%_-_2rem)] sm:max-w-[560px] max-h-[92dvh] !flex flex-col overflow-hidden bg-[var(--db-surface)] border-[var(--db-border)] text-[var(--db-text)]">
         <DialogHeader>
           <div className="flex items-center gap-3 mb-2">
             <div className="w-10 h-10 rounded-xl bg-[var(--db-accent)]/10 flex items-center justify-center">
@@ -372,7 +374,7 @@ export const UploadModal: React.FC = () => {
           </div>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <div className="space-y-4 min-h-0 overflow-y-auto overscroll-contain pr-2">
           {/* ── Upload Location ── */}
           <div className="p-3 bg-[var(--db-surface2)]/40 rounded-xl border border-[var(--db-border)] space-y-3">
             <div className="flex items-center justify-between gap-2">
@@ -392,7 +394,7 @@ export const UploadModal: React.FC = () => {
                     key={opt.id}
                     type="button"
                     disabled={uploading}
-                    onClick={() => { setLocation(opt.id); setFolderTouched(false); }}
+                    onClick={() => { setLocation(opt.id); setSelectedFolderId(''); setNewFolder(''); setFolderTouched(false); }}
                     className={`flex items-center justify-center gap-2 px-2 py-2.5 rounded-lg border text-xs font-medium transition-all disabled:opacity-50 ${
                       isActive
                         ? 'border-[var(--db-accent)] bg-[var(--db-accent)]/10 text-[var(--db-accent)]'
@@ -489,14 +491,22 @@ export const UploadModal: React.FC = () => {
                   </p>
                 )}
                 {location === 'drive' && !folderError && folderLoaded && !loadingFolders && folderTree.length === 0 && (
-                  <p className="text-[10px] text-[var(--db-text3)]">No folders in this drive yet.</p>
+                  <p className="text-[10px] text-[var(--db-text3)]">Create a folder below to upload to this drive.</p>
                 )}
                 {location === 'folder' && rootFolders.length === 0 && !rootFoldersLoading && (
                   <p className="text-[10px] text-[var(--db-text3)]">
-                    No root folders yet. Create a folder in the workspace root first.
+                    Create a workspace folder below.
                   </p>
                 )}
-                {folderTouched && !selectedFolderId && (
+                <div className="flex gap-2 pt-1">
+                  <Input aria-label="New folder name" placeholder="New folder name" value={newFolder}
+                    maxLength={100} disabled={uploading} onChange={e=>setNewFolder(e.target.value)}
+                    onKeyDown={e=>{ if (e.key === 'Enter') {e.preventDefault(); void addFolder();} }} />
+                  <Button type="button" variant="outline" disabled={!newFolder.trim() || uploading} onClick={addFolder}>
+                    {creatingFolder ? 'Creating…' : 'Create folder'}
+                  </Button>
+                </div>
+                {folderTouched && !selectedFolderId && (location === 'drive' ? folderTree.length > 0 : rootFolders.length > 0) && (
                   <p className="text-[10px] text-[var(--db-red)] flex items-center gap-1">
                     <AlertCircle size={10} /> Folder is required.
                   </p>
@@ -572,7 +582,7 @@ export const UploadModal: React.FC = () => {
               Max {MAX_FILE_SIZE / MB}MB per file. Supports images, videos, PDFs, documents, archives, audio.
             </p>
           </div>
-          {filesTouched && queuedCount === 0 && (
+          {filesTouched && files.length === 0 && (
             <p className="text-[10px] text-[var(--db-red)] flex items-center gap-1">
               <AlertCircle size={10} /> Add at least one file to upload.
             </p>
@@ -611,7 +621,7 @@ export const UploadModal: React.FC = () => {
                           {file.file.name}
                         </span>
                         <span className="text-[10px] text-[var(--db-text3)] shrink-0">
-                          {(file.file.size / 1024 / 1024).toFixed(1)}MB
+                          {file.file.size < 1048576 ? (file.file.size / 1024).toFixed(1) + ' KB' : (file.file.size / 1048576).toFixed(1) + ' MB'}
                         </span>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">

@@ -98,7 +98,7 @@ export const AssetList: React.FC<AssetListProps> = ({ folders, assets }) => {
   const { 
     selectedAssets, 
     toggleAssetSelection, 
-    setPreviewAsset, 
+    showPreviewPanel, setPreviewAsset,
     toggleShowPreviewPanel,
     setCurrentFolder,
     setCurrentDrive,
@@ -124,7 +124,7 @@ export const AssetList: React.FC<AssetListProps> = ({ folders, assets }) => {
       toggleAssetSelection(row.id);
       setPreviewAsset(row.data);
       // Ensure preview drawer opens
-      toggleShowPreviewPanel();
+      if (!showPreviewPanel) toggleShowPreviewPanel();
     }
   };
 
@@ -303,7 +303,7 @@ export const AssetList: React.FC<AssetListProps> = ({ folders, assets }) => {
                             <DropdownMenuItem
                               onClick={() => {
                                 setPreviewAsset(row.data);
-                                toggleShowPreviewPanel();
+                                if (!showPreviewPanel) toggleShowPreviewPanel();
                               }}
                               className="hover:bg-[var(--db-surface2)] text-xs"
                             >

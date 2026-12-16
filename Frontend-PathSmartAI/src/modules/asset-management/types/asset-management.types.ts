@@ -5,6 +5,8 @@ export const UI_ASSET_TYPES: AssetType[] = ['image', 'video', 'pdf', 'docx', 'xl
 export type DriveType = 'personal' | 'team' | 'product';
 
 export interface Asset {
+  created_by?: string;
+  original_file_name?: string;
   id: string;
   name: string;
   type: AssetType;
@@ -53,7 +55,7 @@ export interface Drive {
 
 export interface RecentActivity {
   id: string;
-  type: 'upload' | 'rename' | 'create_folder' | 'move' | 'delete' | 'create_drive' | 'favorite' | 'pin';
+  type: 'upload' | 'update' | 'rename' | 'create_folder' | 'move' | 'delete' | 'create_drive' | 'favorite' | 'pin';
   assetName: string;
   timestamp: string;
   user: string;
