@@ -25,19 +25,10 @@ import type { ViewMode, SharedComponent } from '../types/shared-components.types
 
 function ComponentActions({ component, onClose }: { component: SharedComponent; onClose?: () => void }) {
   const [open, setOpen] = useState(false);
-  const wrapperRef = useRef<HTMLDivElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    const handleClick = (e: MouseEvent) => {
-      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
-  }, []);
-
   return (
-    <div className="relative" ref={wrapperRef} onClick={(e) => e.stopPropagation()}>
+    <div className="relative" onClick={(e) => e.stopPropagation()}>
       <button
         ref={btnRef}
         onClick={() => setOpen(!open)}

@@ -3,7 +3,7 @@ import Editor from '@monaco-editor/react';
 import './monacoSetup';
 import { Code, FileText, FileUp, FileDown, Upload } from 'lucide-react';
 import { TiptapEditor } from '../../components/ArticleEditor/TiptapEditor';
-import { sharedComponentsService } from '../services/sharedComponentsService';
+import { getSharedContextIds, sharedComponentsService } from '../services/sharedComponentsService';
 
 export type SharedEditorMode = 'basic' | 'advanced';
 export type SharedContentSource = 'manual' | 'upload';
@@ -41,7 +41,7 @@ export function SharedEditor({
   productId,
   language = 'html',
   height = '480px',
-  uploadHint = 'HTML, Markdown, TXT, PNG, JPG, WEBP, GIF · 5 MB max',
+  uploadHint = 'HTML, Markdown, TXT, PNG, JPG, WEBP, GIF · 5 MB max | PDF, DOCX · 25 MB max',
   editorKey,
 }: SharedEditorProps) {
   const [uploading, setUploading] = useState(false);
@@ -53,6 +53,27 @@ export function SharedEditor({
     setUploading(true);
     setError(null);
     try {
+      if (!file.size) throw new Error('The selected file is empty.');
+      if (!productId) throw new Error('Select a product first.');
+      const ext = file.name.split('.').pop()?.toLowerCase() || '';
+      const docs: Record<string, string> = {
+        pdf: 'application/pdf',
+        docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      };
+      const documentType = Object.prototype.hasOwnProperty.call(docs, ext) ? docs[ext] : undefined;
+      const max = documentType ? 25 : 5;
+      if (file.size > max * 1024 * 1024) throw new Error('File exceeds ' + max + ' MB.');
+      if (documentType) {
+        const { userId } = getSharedContextIds();
+        const result = await sharedComponentsService.importDocument({
+          productId, userId, file: new File([file], file.name, { type: documentType }),
+        });
+        const content = result.content?.trim() || escapeHtml(result.text || '');
+        if (!content.trim()) throw new Error('No editable content was found in this document.');
+        onChange(content);
+        onContentSourceChange('manual');
+        return;
+      }
       const result = await sharedComponentsService.upload(productId, file);
       if (result.extractedText) {
         onChange(result.extractedText);
@@ -63,7 +84,8 @@ export function SharedEditor({
       }
       onContentSourceChange('manual');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Upload failed');
+      const response = (err as { response?: { data?: { message?: string } } }).response;
+      setError(response?.data?.message || (err instanceof Error ? err.message : 'Upload failed'));
     } finally {
       setUploading(false);
       e.target.value = '';
@@ -166,7 +188,7 @@ export function SharedEditor({
             <input
               type="file"
               className="hidden"
-              accept=".html,.md,.txt,.png,.jpg,.jpeg,.webp,.gif"
+              accept=".html,.htm,.md,.markdown,.txt,.png,.jpg,.jpeg,.webp,.gif,.pdf,.docx"
               onChange={handleFileUpload}
               disabled={uploading}
             />

@@ -32,6 +32,7 @@ import {
   ReaderImageLightbox,
   type ReaderImage,
 } from './reader/ReaderImageLightbox';
+import { resolveBlockReferences } from '../../utils/resolveBlockReferences';
 import { BlockRenderer } from '../ContentBlocks/BlockRenderer';
 import type { DocBlock } from '../../types/knowledgeContent';
 import type {
@@ -370,7 +371,7 @@ export function ViewerMode({
         const rawHtml = renderArticleHtml(data?.content, data?.contentType);
         let html = sanitizeHtml(rawHtml);
         try {
-          html = sanitizeHtml(await sharedComponentsService.resolve(rawHtml, pid));
+          if (rawHtml.trim() && pid) html = sanitizeHtml(await sharedComponentsService.resolve(rawHtml, pid));
         } catch {
           // keep local sanitized html when placeholder resolution is unavailable
         }
@@ -395,7 +396,10 @@ export function ViewerMode({
           allBlocks.length > 0 &&
           !!draftVersionId &&
           draftVersionId === publishedVersionId;
-        const contentBlocks: DocBlock[] | null = useBlocks ? allBlocks : null;
+        const contentBlocks: DocBlock[] | null = useBlocks && allBlocks
+          ? await resolveBlockReferences(allBlocks, pid, sharedComponentsService.resolve)
+          : null;
+        if (categoryActiveRef.current) return;
 
         // TOC is built from the HTML string, not the live DOM: ids must exist
         // before the body renders. Only stored article content is considered —

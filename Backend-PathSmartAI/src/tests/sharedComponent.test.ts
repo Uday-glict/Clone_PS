@@ -109,7 +109,25 @@ async function testUpdateWithoutTagsPassesNull() {
   assert.strictEqual(params[12], null, "missing tags binds NULL so old calls keep prior tags");
 }
 
+async function testReaderAndUploads() {
+  const service = new SharedComponentService({
+    getBySlug: async (_product: string, _type: string, slug: string) =>
+      slug === "logo" ? { file_url: "https://example.org/logo.png" } : { value_text: "A & B" },
+    list: async () => ({ items: [] }),
+  } as never, {
+    saveFile: async () => ({ fileUrl: "https://example.org/image.png", storagePath: "test" }),
+  } as never);
+  const html = await service.resolveContent("{{variable.logo}} {{variable.name}}", "product");
+  assert.ok(html.includes('src="https://example.org/logo.png"'));
+  assert.ok(html.includes("A &amp; B"));
+  const result = await service.upload("product", {
+    size: 4, mimetype: "image/png", originalname: "test.png", buffer: Buffer.from("test")
+  } as Express.Multer.File);
+  assert.equal(result.fileUrl, "https://example.org/image.png");
+}
+
 async function main() {
+  await testReaderAndUploads();
   await testListParsesOResult();
   await testResolveContentReplacesAndSanitizes();
   await testPageRefsExpansionAndCycle();

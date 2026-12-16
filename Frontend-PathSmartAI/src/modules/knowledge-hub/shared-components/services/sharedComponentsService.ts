@@ -376,7 +376,11 @@ importDocument: async (params: {
     extractedText?: string;
   }> => {
     const form = new FormData();
-    form.append("file", file);
+    const ext = file.name.split('.').pop()?.toLowerCase();
+    // Browser MIME reports for Markdown vary between Windows installations.
+    const textType = ext === 'md' || ext === 'markdown' ? 'text/markdown'
+      : ext === 'txt' ? 'text/plain' : ext === 'html' || ext === 'htm' ? 'text/html' : null;
+    form.append("file", textType ? new File([file], file.name, {type:textType}) : file);
     form.append("productId", productId);
     return (await apiClient.post("/shared-components/upload", form, {
       headers: { "Content-Type": "multipart/form-data" },

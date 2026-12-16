@@ -298,8 +298,11 @@ export class SharedComponentService {
         status: 400,
       });
     }
-    const rawExt = file.originalname.split(".").pop() || "bin";
-    const ext = rawExt.startsWith(".") ? rawExt : `.${rawExt}`;
+    const extensions: Record<string,string> = {
+      "text/html": ".html", "text/plain": ".txt", "text/markdown": ".md",
+      "image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif", "image/webp": ".webp",
+    };
+    const ext = extensions[file.mimetype];
     let saved: { fileUrl: string; storagePath: string };
     try {
       saved = await this.storage.saveFile(
@@ -312,7 +315,7 @@ export class SharedComponentService {
       throw Object.assign(new Error("Failed to store file"), { status: 500 });
     }
     return {
-      fileUrl: `${env.BACKEND_URL}${saved.fileUrl}`,
+      fileUrl: new URL(saved.fileUrl, env.BACKEND_URL).href,
       storagePath: saved.storagePath,
       mimeType: file.mimetype,
       extractedText: file.mimetype.startsWith("text/")
@@ -325,8 +328,8 @@ export class SharedComponentService {
     const visited = new Set<string>();
     let html = await this.resolveRefs(content, productId, visited, 0);
 
-    const vars = [...html.matchAll(/\{\{variable\.([A-Za-z0-9-_]+)\}\}/g)];
-    for (const [, slug] of vars) {
+    const vars = new Set(Array.from(html.matchAll(/\{\{variable\.([A-Za-z0-9-_]+)\}\}/g), match => match[1]));
+    for (const slug of vars) {
       const row = (await this.repo
         .getBySlug(productId, "variable", slug)
         .catch(() => null)) as {
@@ -336,7 +339,7 @@ export class SharedComponentService {
       const placeholder = `{{variable.${slug}}}`;
       const replacement = row?.file_url
         ? `<img src="${escapeAttr(row.file_url)}" alt="${escapeAttr(slug)}"/>`
-        : (row?.value_text ??
+        : (row?.value_text != null ? escapeAttr(row.value_text) :
           `<span class="shared-missing">[variable:${slug} missing]</span>`);
       html = html.split(placeholder).join(replacement);
     }
@@ -394,7 +397,7 @@ export class SharedComponentService {
     if (dbType === "variable") {
       return row.file_url
         ? `<img src="${escapeAttr(row.file_url)}" alt="${escapeAttr(slug)}"/>`
-        : (row.value_text ?? this.missingRefPlaceholder(type, slug));
+        : (row.value_text != null ? escapeAttr(row.value_text) : this.missingRefPlaceholder(type, slug));
     }
     const nested = Array.isArray(row.refs) ? row.refs : [];
     if (

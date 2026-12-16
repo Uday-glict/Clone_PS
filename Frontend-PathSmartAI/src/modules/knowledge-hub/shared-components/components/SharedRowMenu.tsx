@@ -1,4 +1,5 @@
 import React, { useRef, useState, useEffect } from 'react';
+import { toast } from 'sonner';
 import { createPortal } from 'react-dom';
 import { Eye, Edit2, Copy, Clock, BarChart3, Archive, Trash2, Send, Undo2 } from 'lucide-react';
 import { useSharedComponents } from '../store/sharedComponentsStore';
@@ -27,13 +28,30 @@ export function SharedRowMenu({ component, onClose, triggerRef }: SharedRowMenuP
     openBuilder,
     openTemplateEditor,
     openBuilderEdit,
-    deleteComponent,
-    duplicateComponent,
+
     archiveComponent,
     duplicateTemplateComponent,
     removeComponent,
     updateComponent,
   } = useSharedComponents();
+
+  const menu = useRef<HTMLDivElement>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const outside = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (!menu.current?.contains(target) && !triggerRef?.current?.contains(target)) onClose?.();
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { onClose?.(); triggerRef?.current?.focus(); }
+    };
+    document.addEventListener('mousedown', outside);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('mousedown', outside);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [triggerRef, onClose]);
 
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
 
@@ -42,8 +60,8 @@ export function SharedRowMenu({ component, onClose, triggerRef }: SharedRowMenuP
     if (!el) return;
     const rect = el.getBoundingClientRect();
     setPos({
-      top: rect.bottom + 4,
-      left: rect.right - 176, // align menu's right edge to button's right edge (w-44 = 176px)
+      top: Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - 342)),
+      left: Math.max(8, rect.right - 176), // align menu's right edge to button's right edge (w-44 = 176px)
     });
   }, [triggerRef]);
 
@@ -54,7 +72,11 @@ export function SharedRowMenu({ component, onClose, triggerRef }: SharedRowMenuP
 
   const refreshRow = async (id: string) => {
     const full = await sharedComponentsService.get(id);
-    updateComponent(mapApiToComponent(full));
+    const fresh = mapApiToComponent(full);
+    if (fresh.id !== id || fresh.status !== (isPublished ? 'draft' : 'published')) {
+      throw new Error('The status change could not be confirmed. Refresh the library.');
+    }
+    updateComponent(fresh);
   };
 
   const handlePublishToggle = async () => {
@@ -63,8 +85,9 @@ export function SharedRowMenu({ component, onClose, triggerRef }: SharedRowMenuP
       if (isPublished) await sharedComponentsService.unpublish(component.id, userId);
       else await sharedComponentsService.publish(component.id, userId);
       await refreshRow(component.id);
+      toast.success(isPublished ? 'Moved to draft' : 'Published');
     } catch (e) {
-      console.error('Publish toggle failed', e);
+      toast.error(e instanceof Error ? e.message : 'Failed to change publication status');
     }
     done();
   };
@@ -94,27 +117,22 @@ export function SharedRowMenu({ component, onClose, triggerRef }: SharedRowMenuP
     done();
   };
 
-  const handleDuplicate = () => {
-    if (isTemplate) {
-      duplicateTemplateComponent(component.id).catch((e) => console.error('Duplicate template failed', e));
-    } else {
-      duplicateComponent({ ...component, id: `comp-${Date.now()}`, name: `${component.name} (Copy)`, version: 1, versions: [] });
-    }
+  const handleDuplicate = async () => {
+    await duplicateTemplateComponent(component.id);
+    toast.success('Draft copy created');
     done();
   };
 
-  const handleArchive = () => {
-    if (isTemplate) archiveComponent(component.id).catch((e) => console.error('Archive template failed', e));
+  const handleArchive = async () => {
+    await archiveComponent(component.id);
+    toast.success('Archived');
     done();
   };
 
-  const handleDelete = () => {
-    if (isTemplate) {
-      if (window.confirm(`Delete "${component.name}"? This cannot be undone.`)) {
-        removeComponent(component.id).catch((e) => console.error('Delete template failed', e));
-      }
-    } else if (window.confirm(`Delete "${component.name}"?`)) {
-      deleteComponent(component.id);
+  const handleDelete = async () => {
+    if (window.confirm('Delete "' + component.name + '"? This cannot be undone.')) {
+      await removeComponent(component.id);
+      toast.success('Deleted');
     }
     done();
   };
@@ -136,7 +154,7 @@ export function SharedRowMenu({ component, onClose, triggerRef }: SharedRowMenuP
     { key: 'duplicate', icon: Copy, label: 'Duplicate', danger: false, action: handleDuplicate },
     { key: 'version', icon: Clock, label: 'Version History', danger: false, action: () => openDrawer('version') },
     { key: 'usage', icon: BarChart3, label: 'Usage Tracking', danger: false, action: () => openDrawer('usage') },
-    ...(isTemplate ? [{ key: 'archive', icon: Archive, label: 'Archive', danger: false, action: handleArchive }] : []),
+    ...(component.status !== 'archived' ? [{ key: 'archive', icon: Archive, label: 'Archive', danger: false, action: handleArchive }] : []),
     { key: 'delete', icon: Trash2, label: 'Delete', danger: true, action: handleDelete },
   ];
 
@@ -144,14 +162,22 @@ export function SharedRowMenu({ component, onClose, triggerRef }: SharedRowMenuP
 
   return createPortal(
     <div
-      className="fixed w-44 bg-[var(--db-surface)] border border-[var(--db-border)] rounded-xl shadow-2xl z-[1000] p-1.5"
+      ref={menu}
+      className="fixed max-h-[calc(100vh-16px)] overflow-y-auto w-44 bg-[var(--db-surface)] border border-[var(--db-border)] rounded-xl shadow-2xl z-[1000] p-1.5"
       style={{ top: pos.top, left: pos.left }}
       onClick={(e) => e.stopPropagation()}
     >
       {items.map((a) => (
         <button
           key={a.key}
-          onClick={a.action}
+          type="button"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            try { await a.action(); }
+            catch (err) { toast.error(err instanceof Error ? err.message : 'Action failed'); }
+            finally { setBusy(false); }
+          }}
           className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-all ${
             a.danger ? 'text-red-400 hover:bg-red-500/10' : 'text-[var(--db-text)] hover:bg-[var(--db-surface2)]'
           }`}

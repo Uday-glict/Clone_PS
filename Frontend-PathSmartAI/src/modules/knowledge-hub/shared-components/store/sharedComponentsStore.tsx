@@ -297,6 +297,12 @@ export function SharedComponentsProvider({ children, initialComponents = [] }: {
         case 'my-components':
           result = result.filter(c => c.category === 'my-components');
           break;
+        case 'published':
+          result = result.filter(c => c.status === 'published');
+          break;
+        case 'recent':
+          result = result.filter(c => new Date(c.updatedAt).getTime() > Date.now() - 7 * 86400000);
+          break;
         case 'draft':
           result = result.filter(c => c.status === 'draft' || c.category === 'draft');
           break;
@@ -490,16 +496,17 @@ export function SharedComponentsProvider({ children, initialComponents = [] }: {
       const { productId, userId } = getSharedContextIds();
       const src = unwrapApiRow(await sharedComponentsService.get(id));
       const baseName = String(src.name ?? 'Untitled');
-      const suffixed = `${baseName} copy`;
+      const suffix = " copy " + crypto.randomUUID().slice(0, 6);
       const row = await sharedComponentsService.create({
         productId,
         userId,
         createdBy: userId,
         type: (typeof src.type === 'string' ? src.type : 'template') as SharedDbType,
-        name: suffixed.length > 50 ? `${baseName.slice(0, 45)} copy` : suffixed,
+        name: baseName.slice(0, 50 - suffix.length) + suffix,
         category: typeof src.category === 'string' ? src.category : undefined,
         language: typeof src.language === 'string' ? src.language : undefined,
         editorMode: src.editor_mode === 'advanced' ? 'advanced' : 'basic',
+        ...(src.source_pdf_url ? {sourcePdfUrl: src.source_pdf_url, pageCount: src.page_count ?? undefined, pdfHeadings: src.pdf_headings ?? undefined} : {}),
         ...(src.content_html != null ? { contentHtml: String(src.content_html) } : {}),
         ...(src.content_text != null ? { contentText: String(src.content_text) } : {}),
         ...(src.value_text != null ? { valueText: String(src.value_text) } : {}),

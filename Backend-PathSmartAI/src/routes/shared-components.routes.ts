@@ -50,7 +50,7 @@ const sharedUpload = multer({
       "image/jpeg",
       "image/webp",
       "image/gif",
-      ...DOCUMENT_MIME_TYPES,
+
     ];
     if (allowedMimeTypes.includes(file.mimetype)) {
       cb(null, true);

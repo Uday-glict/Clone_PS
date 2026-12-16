@@ -20,7 +20,7 @@ function escapeHtml(value: string): string {
 }
 
 export function ComponentPreviewPanel() {
-  const { state, setPreviewComponent, setVersionDrawer, setUsageDrawer, previewComponent } = useSharedComponents();
+  const { state, selectComponent, setPreviewComponent, setVersionDrawer, setUsageDrawer, previewComponent } = useSharedComponents();
   const { previewDevice } = state;
   const [copied, setCopied] = useState(false);
   // PDF-backed templates default to the exact original pages.
@@ -106,14 +106,14 @@ export function ComponentPreviewPanel() {
               {copied ? <Check size={14} style={{ color: 'var(--db-green)' }} /> : <Copy size={14} />}
             </button>
             <button
-              onClick={() => setUsageDrawer(true)}
+              onClick={() => { selectComponent(previewComponent.id); setUsageDrawer(true); }}
               className="p-1.5 rounded-md hover:bg-[var(--db-surface2)] text-[var(--db-text2)] hover:text-[var(--db-text)] transition-all"
               title="Usage tracking"
             >
               <BarChart3 size={14} />
             </button>
             <button
-              onClick={() => setVersionDrawer(true)}
+              onClick={() => { selectComponent(previewComponent.id); setVersionDrawer(true); }}
               className="p-1.5 rounded-md hover:bg-[var(--db-surface2)] text-[var(--db-text2)] hover:text-[var(--db-text)] transition-all"
               title="Version history"
             >
