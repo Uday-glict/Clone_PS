@@ -1,9 +1,18 @@
-import rateLimit from "express-rate-limit";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
+import { isIP } from "node:net";
 import helmet from "helmet";
 import { Request } from "express";
 
 
 export const limiter = rateLimit({
+  // Only trust Vercel's client address on Vercel. Keep Express defaults elsewhere.
+  ...(process.env.VERCEL === "1" && {
+    keyGenerator: (req: Request) => {
+      const client = req.get("x-vercel-forwarded-for")?.trim();
+      const address = client && isIP(client) ? client : req.socket.remoteAddress;
+      return address ? ipKeyGenerator(address) : "unknown";
+    },
+  }),
   windowMs: 15 * 60 * 1000, 
   max: (req: Request) => {
     if ((req as any).user?.id) {
