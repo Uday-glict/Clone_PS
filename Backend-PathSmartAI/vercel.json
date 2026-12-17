@@ -4,7 +4,8 @@
   "builds": [
     {
       "src": "src/index.ts",
-      "use": "@vercel/node"
+      "use": "@vercel/node",
+      "config": { "includeFiles": ["pdfRuntime.cjs", "node_modules/pdfjs-dist/legacy/build/*.mjs", "node_modules/@napi-rs/canvas*/**", "node_modules/@img/sharp-*/**"] }
     }
   ],
   "routes": [

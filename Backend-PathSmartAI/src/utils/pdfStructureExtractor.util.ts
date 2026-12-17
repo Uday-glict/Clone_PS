@@ -81,13 +81,6 @@ const MAX_HEADING_LEN = 120;
 /** Top/bottom share of a page treated as the header/footer band. */
 const EDGE_BAND_RATIO = 0.85;
 
-/** pdfjs-dist v5 is ESM-only; the backend compiles to CommonJS, so a plain
- *  `await import()` would be downlevelled to require() and crash. Building the
- *  importer through `new Function` keeps a real dynamic import at runtime. */
-const dynamicImport = new Function('specifier', 'return import(specifier)') as (
-  specifier: string
-) => Promise<any>;
-
 export function isEncryptedPdfError(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err);
   return /password|encrypted/i.test(msg);
@@ -159,8 +152,9 @@ export async function extractPdfStructure(
 
   let pdfjs: any;
   try {
-    pdfjs = await dynamicImport('pdfjs-dist/legacy/build/pdf.mjs');
+    pdfjs = await require('../../pdfRuntime.cjs')();
   } catch (err) {
+    console.error('PDF.js initialization failed', err);
     throw new AppError('PDF processing is unavailable on this server.', 500);
   }
 

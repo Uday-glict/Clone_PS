@@ -29,6 +29,23 @@ export class StorageService {
     const value = extension.toLowerCase().replace(/[^a-z0-9.]/g, "");
     return value.startsWith(".") ? value.slice(0, 16) : `.${value.slice(0, 15)}`;
   }
+  // Only UUID-based Knowledge Hub paths may be signed through the media route.
+  static isArticlePath(key: string) {
+    return /^(?:[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\/){0,2}[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\.[a-z0-9]{1,12}$/i.test(key);
+  }
+  static async saveArticle(key: string, buffer: Buffer) {
+    if (!this.useSupabase || !this.isArticlePath(key)) throw new Error("Invalid article storage configuration or path");
+    const ext = key.split(".").pop()!;
+    const types: Record<string,string> = {
+      png:"image/png", jpg:"image/jpeg", jpeg:"image/jpeg", webp:"image/webp",
+      gif:"image/gif", pdf:"application/pdf", mp4:"video/mp4", webm:"video/webm"
+    };
+    const result = await fetch(this.supabaseBase + "/object/" + encodeURIComponent(env.SUPABASE_STORAGE_BUCKET) + "/knowledge/" + key, {
+      method:"POST", headers:this.headers({"Content-Type":types[ext] || "application/octet-stream", "x-upsert":"false"}),
+      body:new Uint8Array(buffer)
+    });
+    if (!result.ok) throw new Error("Article upload failed (" + result.status + ")");
+  }
   static async saveFile(buffer: Buffer, workspaceId: string, subDir: string, extension: string): Promise<StorageFile> {
     const storedFileName = `${crypto.randomUUID()}${this.safeExtension(extension)}`;
     const folder = `workspace/${this.safeSegment(workspaceId)}/assets/${this.safeSegment(subDir)}`;

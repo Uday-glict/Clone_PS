@@ -20,6 +20,7 @@ axiosRetry(apiClient, {
   retries: 3, 
   retryDelay: axiosRetry.exponentialDelay,
   retryCondition: (error) => {
+    if (error.config?.url?.includes("/import-preview")) return false;
     // Only retry on network errors or 5xx status codes
     return axiosRetry.isNetworkOrIdempotentRequestError(error) || 
            (error.response?.status ? error.response.status >= 500 : false);
@@ -38,6 +39,21 @@ apiClient.interceptors.request.use((config) => {
 // Response interceptor for normalization and error handling
 apiClient.interceptors.response.use(
   (response) => {
+    // Older Knowledge Hub articles contain absolute development URLs in nested HTML and JSON.
+    if (response.config.url?.startsWith('/knowledge/') && response.data && typeof response.data === 'object'
+        && !(response.data instanceof Blob) && !(response.data instanceof ArrayBuffer)) {
+      const replaceLocalMedia = (value: unknown): unknown => {
+        if (typeof value === 'string') {
+          return value.replace(/https?:\/\/(?:localhost|127\.0\.0\.1):3000(?=\/uploads\/(?:[a-f0-9-]{36}\/){0,2}[a-f0-9-]{36}\.)/gi, () => API_BASE_URL);
+        }
+        if (value && typeof value === 'object') {
+          const fields = value as Record<string, unknown>;
+          for (const key of Object.keys(fields)) fields[key] = replaceLocalMedia(fields[key]);
+        }
+        return value;
+      };
+      replaceLocalMedia(response.data);
+    }
     // Normalize success response
     return normalizeResponse(response.data);
   },

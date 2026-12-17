@@ -1,3 +1,4 @@
+import { StorageService } from "./storage.service";
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
@@ -6,7 +7,7 @@ import { env } from "../config/env";
 
 export class MediaService {
   /**
-   * Uploads media, saves to local storage, and inserts DB record
+   * Uploads media, saves to the configured storage, and inserts DB record
    * @param fileData base64 string or Buffer
    * @param productId product uuid
    * @param userId user uuid
@@ -27,10 +28,6 @@ export class MediaService {
     
     if (productId) uploadDir = path.join(uploadDir, productId);
     if (articleId) uploadDir = path.join(uploadDir, articleId);
-
-    if (!fs.existsSync(uploadDir)) {
-      fs.mkdirSync(uploadDir, { recursive: true });
-    }
 
     let buffer: Buffer;
     let extension = "bin";
@@ -95,7 +92,13 @@ export class MediaService {
       throw new Error("Resolved media path escapes the uploads directory");
     }
 
-    fs.writeFileSync(filePath, buffer);
+    if (env.STORAGE_PROVIDER === "supabase") {
+      await StorageService.saveArticle(path.relative(uploadsRoot, filePath).split(path.sep).join("/"), buffer);
+    } else {
+      if (process.env.VERCEL) throw new Error("Configure Supabase Storage for article uploads on Vercel");
+      await fs.promises.mkdir(uploadDir, {recursive:true});
+      await fs.promises.writeFile(filePath, buffer);
+    }
 
     // Build URL from configuration instead of a hardcoded localhost origin.
     const baseUrl = (env.BACKEND_URL || `http://localhost:${env.PORT}`).replace(/\/+$/, "");

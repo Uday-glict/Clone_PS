@@ -1,3 +1,5 @@
+import { StorageService } from "./services/storage.service";
+import { env } from "./config/env";
 import express, { Application } from "express";
 import routes from "./routes";
 import { requestLogger,requestResponseLog } from "./middleware/logger";
@@ -23,6 +25,17 @@ app.use(express.json({ limit: "50mb" }));
 app.use(express.urlencoded({ extended: true, limit: "20mb" }));
 app.use(corsMiddleware());
 // app.use(requestResponseLog);
+// Preserve the existing opaque file links. Never store an expiring signed URL in article HTML.
+app.use("/uploads", async (req, res, next) => {
+  const key = req.path.slice(1);
+  if (env.STORAGE_PROVIDER !== "supabase" || !["GET", "HEAD"].includes(req.method) || !StorageService.isArticlePath(key)) return next();
+  try {
+    const url = await StorageService.getSignedUrl("knowledge/" + key);
+    res.set("Cache-Control", "private, no-store").redirect(302, url);
+  } catch {
+    res.status(502).json({message:"Unable to retrieve article media"});
+  }
+});
 app.use("/uploads", express.static(path.join(process.cwd(), "uploads")));
 app.use("/uploads/temp", express.static(path.join(process.cwd(), "uploads", "temp")));
 app.use("/uploads/media/images", express.static(path.join(process.cwd(), "uploads", "media", "images")));
