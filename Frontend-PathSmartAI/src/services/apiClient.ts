@@ -60,6 +60,9 @@ apiClient.interceptors.response.use(
   (error) => {
     // Handle timeout
     if (error.code === 'ECONNABORTED') {
+       if (error.config?.url === '/knowledge/articles/import-preview') {
+         return Promise.reject(new Error('Import preview timed out after 2 minutes. The server may still be processing your file. Check the article before retrying.'));
+       }
        return Promise.reject(new Error('API request timed out. Please try again.'));
     }
 

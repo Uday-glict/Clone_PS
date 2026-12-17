@@ -1,8 +1,11 @@
+import { randomUUID } from "node:crypto";
+import pino from "pino";
 import { Request, Response, NextFunction } from "express";
 import { KnowledgeService } from "../services/knowledge.service";
 import { KnowledgeExportService } from "../services/knowledgeExport.service";
 import { MediaService } from "../services/media.service";
 import { RESPONSE_MESSAGES } from "../common/responseMessages";
+const importLogger = pino();
 
 export class KnowledgeController {
   // --- dynamic article statuses ------------------------------------------
@@ -705,6 +708,14 @@ export class KnowledgeController {
 
   // 18. POST /knowledge/articles/import-preview
   static async importPreview(req: Request, res: Response, next: NextFunction) {
+    const started = Date.now();
+    const importId = randomUUID();
+    const log = importLogger.child({ importId });
+    res.setHeader("X-Import-Id", importId);
+    res.once("finish", () => log.info({ elapsedMs: Date.now() - started, status: res.statusCode }, "Import response finished"));
+    res.once("close", () => {
+      if (!res.writableFinished) log.warn({ elapsedMs: Date.now() - started }, "Import connection closed before response finished");
+    });
     try {
       if (!req.file) {
         return res.status(400).json({
@@ -719,7 +730,7 @@ export class KnowledgeController {
         userId: req.body.userId,
         productId: req.body.productId,
         articleId: req.body.articleId,
-      });
+      }, log);
 
       res.status(200).json({
         success: true,

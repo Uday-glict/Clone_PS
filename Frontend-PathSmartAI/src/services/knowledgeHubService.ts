@@ -56,6 +56,7 @@ export const knowledgeHubService = {
     formData.append('productId', data.productId);
 
     return await apiClient.post('/knowledge/articles/import-preview', formData, {
+      timeout: 120_000, // Includes embedded media uploads and source storage.
       headers: { 'Content-Type': 'multipart/form-data' },
     });
   },

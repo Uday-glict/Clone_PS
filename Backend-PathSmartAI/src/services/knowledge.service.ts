@@ -751,9 +751,11 @@ export class KnowledgeService {
   // frontend renders those exact pages (pixel-perfect: backgrounds, images,
   // spacing). Alongside it we extract text/structure for the editable sidecar.
   // DOCX: unchanged path (mammoth -> HTML, images uploaded as extracted media).
-  static async importPreview(data: ImportPreviewDTO) {
+  static async importPreview(data: ImportPreviewDTO, log = logger) {
     const file = data.file;
-    logger.info({ fileName: file?.originalname, size: file?.size }, "Import preview request started");
+    const started = Date.now();
+    let stage = "validation";
+    log.info({ size: file?.size, mime: file?.mimetype }, "Import preview request started");
 
     try {
       if (!file || !file.buffer || file.buffer.length === 0) {
@@ -765,6 +767,7 @@ export class KnowledgeService {
         file.originalname.toLowerCase().endsWith(".pdf");
 
       // 1. Extract structure / content (in memory - no temp files on disk)
+      stage = "extraction";
       let structure: ExtractedStructure | null = null;
       let extracted: ExtractedDocument | null = null;
 
@@ -783,6 +786,9 @@ export class KnowledgeService {
       }
 
       // 2. Store the source PDF so it can be rendered exactly as-is
+      const extractedAt = Date.now();
+      log.info({ extractionMs: extractedAt - started, pdfImages: structure?.meta.imageCount, pages: structure?.meta.pageCount }, "Document extraction finished");
+      stage = "sourceStorage";
       let sourcePdfUrl: string | null = null;
       let sourcePdfName: string | null = null;
 
@@ -797,10 +803,11 @@ export class KnowledgeService {
           data.articleId
         );
         sourcePdfName = file.originalname;
-        logger.info({ sourcePdfUrl }, "Source PDF stored for exact-fidelity rendering");
+        log.info({ storageMs: Date.now() - extractedAt }, "Source PDF stored");
       }
 
       // 3. Meta
+      stage = "metadata";
       const text = structure ? structure.text : (extracted?.text ?? "");
       const media = [...(structure?.videos ?? []), ...(extracted?.media ?? [])];
       const wordCount = structure
@@ -826,10 +833,7 @@ export class KnowledgeService {
         ? []
         : KnowledgeService.extractHeadingsFromHtml(extracted?.html ?? "");
 
-      logger.info(
-        { wordCount, estimatedReadTime, mediaCount: media.length, scannedPdf },
-        "Content extraction successful"
-      );
+      stage = "blocks";
 
       // Phase 7A: the structured projection of the same extraction. The editor
       // and the reader render these instead of re-parsing the HTML.
@@ -837,6 +841,7 @@ export class KnowledgeService {
         structure ? structure.html : extracted?.html ?? "",
         { source: isPdf ? "pdf" : "docx" }
       );
+      log.info({ elapsedMs: Date.now() - started, wordCount, imageCount: imageCount + (structure?.meta.imageCount ?? 0), videoCount, scannedPdf }, "Import preview ready");
 
       return {
         articleName: file.originalname.replace(/\.[^.]+$/, ""),
@@ -872,7 +877,7 @@ export class KnowledgeService {
         },
       };
     } catch (error: any) {
-      logger.error({ error: error.message }, "Import preview failed");
+      log.error({ stage, elapsedMs: Date.now() - started, name: error.name, code: error.code, status: error.statusCode }, "Import preview failed");
       if (error instanceof AppError) throw error;
       throw new AppError(error.message || "Content extraction failed", 400);
     }
