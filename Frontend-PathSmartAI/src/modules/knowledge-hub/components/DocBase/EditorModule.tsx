@@ -121,12 +121,15 @@ export function EditorModule(props: { className?: string }) {
     }
   }, [selectedCategoryId, fetchChildNodes]);
 
+  const loadSequence = useRef(0);
   const loadSelectedArticle = useCallback(async (id: string) => {
+    const sequence = ++loadSequence.current;
     setArticleLoading(true);
     setArticleError(null);
     const toastId = toast.info("Loading article...", { duration: 2000 });
     try {
       const art = await getArticleDetails(id);
+      if (sequence !== loadSequence.current) return;
       if (art) {
         setSelectedArticle(art as DocArticle);
         toast.dismiss(toastId);
@@ -135,17 +138,21 @@ export function EditorModule(props: { className?: string }) {
         toast.error("Failed to load article", { id: toastId });
       }
     } catch (err) {
+      if (sequence !== loadSequence.current) return;
       setSelectedArticle(null);
       setArticleError("Failed to load article details. Please try again.");
       toast.dismiss(toastId);
       handleApiError(err);
     } finally {
-      setArticleLoading(false);
+      if (sequence === loadSequence.current) setArticleLoading(false);
+      else toast.dismiss(toastId);
     }
   }, [getArticleDetails]);
 
   useEffect(() => {
     if (!selectedArticleId) {
+      ++loadSequence.current;
+      setArticleLoading(false);
       setSelectedArticle(null);
       return;
     }
@@ -476,7 +483,7 @@ export function EditorModule(props: { className?: string }) {
                   <RefreshCw size={16} className="mr-2" /> Retry Loading
                </Button>
             </div>
-          ) : selectedArticle ? (
+          ) : selectedArticle && selectedArticle.articleId === selectedArticleId ? (
             <ArticleEditor 
               article={selectedArticle}
               breadcrumbItems={breadcrumbs} 

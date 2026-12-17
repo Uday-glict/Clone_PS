@@ -58,14 +58,14 @@ export function KnowledgeHubDataProvider({ children, userId, productIdOverride }
 
   const childCacheRef = useRef<Map<string, any[]>>(new Map());
   const childInflightRef = useRef<Map<string, Promise<any[]>>>(new Map());
-  const articleCacheRef = useRef<Map<string, any>>(new Map());
+  // "All" reads draft content. Share pending reads only so a saved draft
+  // cannot stay cached under a different filter key.
   const articleInflightRef = useRef<Map<string, Promise<any>>>(new Map());
   const rootInflightRef = useRef<Map<string, Promise<any[]>>>(new Map());
 
   // Clear cache when status changes
   useEffect(() => {
     childCacheRef.current.clear();
-    articleCacheRef.current.clear();
     rootInflightRef.current.clear();
     childInflightRef.current.clear();
     articleInflightRef.current.clear();
@@ -207,17 +207,12 @@ export function KnowledgeHubDataProvider({ children, userId, productIdOverride }
     return p;
   }, [getEffectiveProductId, languageCode, status, workspaceId]);
 
-  const getArticleDetails = useCallback(async (articleId: string, force = false) => {
+  const getArticleDetails = useCallback(async (articleId: string) => {
     if (!articleId) return null;
     // The article-details endpoint only knows draft|published. The tree filter
     // 'all' is a listing concern, so article content falls back to draft.
     const articleStatus = status === 'all' ? 'draft' : status;
     const cacheKey = `${articleId}-${articleStatus}`;
-
-    if (!force) {
-      const cached = articleCacheRef.current.get(cacheKey);
-      if (cached) return cached;
-    }
 
     const inflight = articleInflightRef.current.get(cacheKey);
     if (inflight) return inflight;
@@ -226,20 +221,18 @@ export function KnowledgeHubDataProvider({ children, userId, productIdOverride }
       try {
         // Passing the user id turns the read into an "open" signal for the
         // Recently opened view; without it the request stays a plain read.
-        const data = await knowledgeHubService.getArticle(articleId, articleStatus, userId || undefined);
-        articleCacheRef.current.set(cacheKey, data);
-        return data;
+        return await knowledgeHubService.getArticle(articleId, articleStatus, userId || undefined);
       } catch (error) {
         handleApiError(error);
         return null;
-      } finally {
-        articleInflightRef.current.delete(cacheKey);
       }
-    })();
+    })().finally(() => {
+      if (articleInflightRef.current.get(cacheKey) === p) articleInflightRef.current.delete(cacheKey);
+    });
 
     articleInflightRef.current.set(cacheKey, p);
     return p;
-  }, [status]);
+  }, [status, userId]);
 
   const createArticle = async (payload: {
     categoryId: string | null;
@@ -316,7 +309,6 @@ const saveContent = async (data: {
         );
       }
       
-      articleCacheRef.current.delete(`${data.articleId}-${status}`);
       await fetchRootNodes(undefined, true);
       return { success: true, data: res };
     } catch (error: any) {
